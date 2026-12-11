@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+# Optional always-on watcher: canary files, risky logins and drift in real
+# time. Choose what it watches in the [watcher] section of the config.
+
+[Unit]
+Description=vetctl watcher (canaries, logins, drift)
+Documentation=https://trc-loop.github.io/vetctl/
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/vetctl watch
+Restart=on-failure
+RestartSec=10s
+User=root
+Nice=5
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vetctl /var/cache/vetctl
+# No PrivateTmp: canaries and drift may live in the real /tmp.
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

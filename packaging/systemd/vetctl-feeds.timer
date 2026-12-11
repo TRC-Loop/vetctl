@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+[Unit]
+Description=Refresh vetctl feeds every 12 hours
+Documentation=https://trc-loop.github.io/vetctl/
+
+[Timer]
+OnCalendar=*-*-* 00/12:00:00
+RandomizedDelaySec=30m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

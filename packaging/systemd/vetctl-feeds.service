@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+# Refreshes vulnerability and threat feeds on their own schedule. Only
+# needed with feeds.mode = "schedule"; enable vetctl-feeds.timer for it.
+
+[Unit]
+Description=Update vetctl vulnerability and threat feeds
+Documentation=https://trc-loop.github.io/vetctl/
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vetctl feeds update --quiet
+User=vetctl
+Group=vetctl
+Nice=10
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/cache/vetctl
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=

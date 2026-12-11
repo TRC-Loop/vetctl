@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+# /etc/cron.d/vetctl: daily scan, used when systemd is not available.
+# The minute is randomized by the installer to spread load.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+17 4 * * * root /usr/bin/vetctl scan --quiet >/dev/null 2>&1 || true

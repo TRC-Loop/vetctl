@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+post_install() {
+	if ! id vetctl >/dev/null 2>&1; then
+		useradd --system --no-create-home --home-dir /var/lib/vetctl --shell /usr/bin/nologin vetctl
+	fi
+	install -dm0750 -o vetctl -g vetctl /var/lib/vetctl /var/lib/vetctl/scans /var/cache/vetctl
+	echo "Enable the daily scan with: systemctl enable --now vetctl-scan.timer"
+}
+
+post_upgrade() {
+	post_install
+}
+
+pre_remove() {
+	systemctl disable --now vetctl-scan.timer vetctl-feeds.timer vetctl-watch.service >/dev/null 2>&1 || true
+}

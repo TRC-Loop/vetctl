@@ -1,0 +1,19 @@
+#!/sbin/openrc-run
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+name="vetctl watcher"
+description="vetctl watcher: canary files, risky logins and drift in real time"
+command="/usr/bin/vetctl"
+command_args="watch"
+command_background="yes"
+pidfile="/run/vetctl-watch.pid"
+output_log="/var/log/vetctl-watch.log"
+error_log="/var/log/vetctl-watch.log"
+supervisor="supervise-daemon"
+respawn_delay=10
+
+depend() {
+	need net
+	after logger
+}

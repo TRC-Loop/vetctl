@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+[Unit]
+Description=vetctl server health and security scan
+Documentation=https://trc-loop.github.io/vetctl/ man:vetctl(1)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vetctl scan
+# The scan must read the whole system as root; it switches to the vetctl
+# user itself before writing reports and sending notifications.
+User=root
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+TimeoutStartSec=1h
+# Exit codes 1 to 3 report findings, not failures.
+SuccessExitStatus=1 2 3
+
+# Sandboxing that keeps full read access. vetctl never writes outside its
+# own directories, so the rest of the system is mounted read-only.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vetctl /var/cache/vetctl
+ReadWritePaths=-/var/lib/prometheus/node-exporter
+# No PrivateTmp: the scan must see the real /tmp, /var/tmp and /dev/shm.
+# No ProtectKernelModules: it hides /usr/lib/modules, which the pending
+# kernel update check reads.
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+UMask=0027

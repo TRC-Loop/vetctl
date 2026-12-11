@@ -1,0 +1,164 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+#
+# Release configuration (GoReleaser v2).
+#
+# Required environment for signing:
+#   MINISIGN_KEY_FILE    path to the minisign secret key
+#   MINISIGN_PASSWORD    its password
+#   MINISIGN_PUBLIC_KEY  the public key (RWQ...), embedded for `vetctl update`
+
+version: 2
+project_name: vetctl
+
+before:
+  hooks:
+    - go mod download
+    - go test ./...
+
+builds:
+  - id: vetctl
+    main: .
+    binary: vetctl
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64, arm]
+    goarm: ["7"]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X github.com/TRC-Loop/vetctl/internal/buildinfo.Version={{ .Version }}
+      - -X github.com/TRC-Loop/vetctl/internal/buildinfo.Commit={{ .ShortCommit }}
+      - -X github.com/TRC-Loop/vetctl/internal/buildinfo.Date={{ .Date }}
+      - -X github.com/TRC-Loop/vetctl/internal/selfupdate.PublicKey={{ .Env.MINISIGN_PUBLIC_KEY }}
+
+# Plain binaries named like `vetctl update` and install.sh expect:
+# vetctl_linux_amd64, vetctl_linux_arm64, vetctl_linux_armv7.
+archives:
+  - id: binaries
+    formats: [binary]
+    name_template: "vetctl_{{ .Os }}_{{ .Arch }}{{ if .Arm }}v{{ .Arm }}{{ end }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+signs:
+  - id: binaries
+    artifacts: binary
+    cmd: minisign
+    stdin: "{{ .Env.MINISIGN_PASSWORD }}"
+    signature: "${artifact}.minisig"
+    args:
+      - -S
+      - -s
+      - "{{ .Env.MINISIGN_KEY_FILE }}"
+      - -t
+      - "vetctl v{{ .Version }} {{ .Os }}/{{ .Arch }}{{ if .Arm }}v{{ .Arm }}{{ end }}"
+      - -m
+      - "${artifact}"
+      - -x
+      - "${signature}"
+  - id: checksums
+    artifacts: checksum
+    cmd: minisign
+    stdin: "{{ .Env.MINISIGN_PASSWORD }}"
+    signature: "${artifact}.minisig"
+    args: [-S, -s, "{{ .Env.MINISIGN_KEY_FILE }}", -t, "vetctl v{{ .Version }} checksums", -m, "${artifact}", -x, "${signature}"]
+  - id: packages
+    artifacts: package
+    cmd: minisign
+    stdin: "{{ .Env.MINISIGN_PASSWORD }}"
+    signature: "${artifact}.minisig"
+    args: [-S, -s, "{{ .Env.MINISIGN_KEY_FILE }}", -t, "vetctl v{{ .Version }} package", -m, "${artifact}", -x, "${signature}"]
+
+nfpms:
+  - id: packages
+    package_name: vetctl
+    file_name_template: "{{ .ConventionalFileName }}"
+    vendor: Arne K.
+    homepage: https://github.com/TRC-Loop/vetctl
+    maintainer: Arne K.
+    description: |-
+      Lightweight Linux server health and security checker: vulnerabilities,
+      configuration, logins, secrets, disk health and suspicious activity.
+    license: EUPL-1.2
+    formats: [deb, rpm, apk]
+    bindir: /usr/bin
+    section: admin
+    recommends:
+      - smartmontools
+    contents:
+      - src: packaging/config.toml
+        dst: /etc/vetctl/config.toml
+        type: config|noreplace
+        file_info:
+          mode: 0644
+      - dst: /etc/vetctl/rules.d
+        type: dir
+        file_info:
+          mode: 0755
+      - src: packaging/systemd/vetctl-scan.service
+        dst: /usr/lib/systemd/system/vetctl-scan.service
+        packager: deb
+      - src: packaging/systemd/vetctl-scan.timer
+        dst: /usr/lib/systemd/system/vetctl-scan.timer
+        packager: deb
+      - src: packaging/systemd/vetctl-feeds.service
+        dst: /usr/lib/systemd/system/vetctl-feeds.service
+        packager: deb
+      - src: packaging/systemd/vetctl-feeds.timer
+        dst: /usr/lib/systemd/system/vetctl-feeds.timer
+        packager: deb
+      - src: packaging/systemd/vetctl-watch.service
+        dst: /usr/lib/systemd/system/vetctl-watch.service
+        packager: deb
+      - src: packaging/systemd/vetctl-scan.service
+        dst: /usr/lib/systemd/system/vetctl-scan.service
+        packager: rpm
+      - src: packaging/systemd/vetctl-scan.timer
+        dst: /usr/lib/systemd/system/vetctl-scan.timer
+        packager: rpm
+      - src: packaging/systemd/vetctl-feeds.service
+        dst: /usr/lib/systemd/system/vetctl-feeds.service
+        packager: rpm
+      - src: packaging/systemd/vetctl-feeds.timer
+        dst: /usr/lib/systemd/system/vetctl-feeds.timer
+        packager: rpm
+      - src: packaging/systemd/vetctl-watch.service
+        dst: /usr/lib/systemd/system/vetctl-watch.service
+        packager: rpm
+      - src: packaging/openrc/vetctl-watch
+        dst: /etc/init.d/vetctl-watch
+        packager: apk
+        file_info:
+          mode: 0755
+      - src: packaging/periodic/vetctl
+        dst: /etc/periodic/daily/vetctl
+        packager: apk
+        file_info:
+          mode: 0755
+      - src: LICENSE
+        dst: /usr/share/doc/vetctl/LICENSE
+    scripts:
+      postinstall: packaging/scripts/postinstall.sh
+      preremove: packaging/scripts/preremove.sh
+
+release:
+  github:
+    owner: TRC-Loop
+    name: vetctl
+  extra_files:
+    - glob: packaging/install.sh
+  footer: |
+    Verify downloads with minisign:
+
+        minisign -Vm vetctl_linux_amd64 -P {{ .Env.MINISIGN_PUBLIC_KEY }}
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "

@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+#
+# Maintainer: Arne K.
+# AUR package template for the prebuilt release binary. Update pkgver and
+# the checksums (updpkgsums) for each release.
+
+pkgname=vetctl-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Lightweight Linux server health and security checker"
+arch=('x86_64' 'aarch64' 'armv7h')
+url="https://github.com/TRC-Loop/vetctl"
+license=('EUPL-1.2')
+provides=('vetctl')
+conflicts=('vetctl')
+optdepends=(
+	'smartmontools: disk health (S.M.A.R.T.)'
+	'pacman-contrib: update checks with checkupdates'
+	'minisign: verify releases manually'
+)
+backup=('etc/vetctl/config.toml')
+install=vetctl.install
+_base="https://github.com/TRC-Loop/vetctl/releases/download/v${pkgver}"
+source=("vetctl-${pkgver}.tar.gz::https://github.com/TRC-Loop/vetctl/archive/refs/tags/v${pkgver}.tar.gz")
+source_x86_64=("vetctl_linux_amd64-${pkgver}::${_base}/vetctl_linux_amd64")
+source_aarch64=("vetctl_linux_arm64-${pkgver}::${_base}/vetctl_linux_arm64")
+source_armv7h=("vetctl_linux_armv7-${pkgver}::${_base}/vetctl_linux_armv7")
+sha256sums=('SKIP')
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+sha256sums_armv7h=('SKIP')
+
+package() {
+	local bin
+	case "$CARCH" in
+	x86_64) bin="vetctl_linux_amd64-${pkgver}" ;;
+	aarch64) bin="vetctl_linux_arm64-${pkgver}" ;;
+	armv7h) bin="vetctl_linux_armv7-${pkgver}" ;;
+	esac
+	install -Dm0755 "$srcdir/$bin" "$pkgdir/usr/bin/vetctl"
+	local src="$srcdir/vetctl-${pkgver}/packaging"
+	install -Dm0644 "$src/config.toml" "$pkgdir/etc/vetctl/config.toml"
+	install -dm0755 "$pkgdir/etc/vetctl/rules.d"
+	for u in vetctl-scan.service vetctl-scan.timer vetctl-feeds.service vetctl-feeds.timer vetctl-watch.service; do
+		install -Dm0644 "$src/systemd/$u" "$pkgdir/usr/lib/systemd/system/$u"
+	done
+	install -Dm0644 "$srcdir/vetctl-${pkgver}/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
