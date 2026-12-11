@@ -1,0 +1,28 @@
+vetctl brand assets
+
+Copyright (c) 2026 Arne K. All rights reserved.
+
+The vetctl name, logo, icon, wordmark and the other files in the assets/
+and docs/assets/ directories of this repository ("Brand Assets") are not
+licensed under the EUPL-1.2 or any other open source license. The EUPL-1.2
+that covers the vetctl source code does not grant any rights to the Brand
+Assets.
+
+No permission is granted to copy, modify, distribute, sublicense or otherwise
+use the Brand Assets, except:
+
+  1. They may be kept and displayed unmodified as part of copies of this
+     repository and of the documentation site built from it, as long as the
+     copy is clearly the original vetctl project.
+
+  2. They may be shown unmodified to refer to the original vetctl project,
+     for example in articles, reviews or link lists.
+
+Forks and derivative works must remove the Brand Assets and use their own
+name and logo. They must not suggest that they are the original vetctl
+project or endorsed by its author.
+
+For any other use, ask the copyright holder for written permission.
+
+The lettering in the logo is based on Azeret Mono, licensed under the SIL
+Open Font License 1.1. This notice does not restrict the font itself.

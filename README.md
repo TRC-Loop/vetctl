@@ -226,5 +226,6 @@ vetctl is licensed under the [European Union Public Licence v1.2](LICENSE) (EUPL
 A German version is available in [LICENSE.de](LICENSE.de); all official language versions of the EUPL are equally valid.
 Files carry [SPDX](https://spdx.dev) identifiers following the [REUSE](https://reuse.software) specification.
 
+The vetctl name, logo and other files in [`assets/`](assets) are **not** covered by the EUPL: all rights reserved, see [LICENSES/LicenseRef-vetctl-Brand.txt](LICENSES/LicenseRef-vetctl-Brand.txt). Forks must use their own name and logo.
 The logo lettering uses [Azeret Mono](https://github.com/displaay/Azeret) (SIL Open Font License 1.1), converted to paths.
 GeoIP data from [DB-IP](https://db-ip.com) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
