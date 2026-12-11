@@ -93,31 +93,7 @@ Deep scans are opt-in: `--docker-deep` inspects packages inside every image, `--
 
 An optional **watcher** (`vetctl watch`, a small systemd or OpenRC service) reacts in real time to canary file access, risky logins and drift in SUID binaries, `authorized_keys` and cron.
 
-## What it looks like
-
-```console
-$ sudo vetctl scan
-[17:28:04] INFO     vulns    OSV feed loaded (cached, 2h old)
-===> [17:28:05] HIGH     vulns    openssl 3.0.13: CVE-2024-XXXX (KEV, listening on 0.0.0.0:443)
-[17:28:05] INFO     config   sshd -T parsed
-===> [17:28:05] HIGH     config   sshd: PasswordAuthentication yes
-[17:28:06] OK       disk     /dev/sda healthy
-[4/10] surface  70 / 84 [###############.....] 83.33% 2s ETA 0s
-
-Findings
-  apps     MEDIUM   nginx: server_tokens on (version disclosed)
-  config   HIGH     sshd: PasswordAuthentication yes
-  surface  CRITICAL docker: port 5432 published, bypasses ufw
-  vulns    HIGH     openssl 3.0.13: CVE-2024-XXXX (KEV, listening on 0.0.0.0:443)
-  vulns    LOW      curl 8.5.0: CVE-2024-YYYY
-
-1 critical, 2 high, 1 medium, 1 low (79 passed)
-2 new, 1 resolved since last scan
-Done in 3.4s
-Report saved to /var/lib/vetctl/scans/2026-12-11T17-44-04.json
-```
-
-The live log and progress bar go to stderr and only appear at a terminal. Under cron or a systemd timer you get the plain findings list, and `--json` gives you the full report.
+<!-- TODO: demo GIF of a scan goes here once vetctl runs end to end. -->
 
 ## Usage
 
@@ -225,6 +201,8 @@ Issues, ideas and pull requests are welcome. Please read [CONTRIBUTING.md](CONTR
 vetctl is licensed under the [European Union Public Licence v1.2](LICENSE) (EUPL-1.2).
 A German version is available in [LICENSE.de](LICENSE.de); all official language versions of the EUPL are equally valid.
 Files carry [SPDX](https://spdx.dev) identifiers following the [REUSE](https://reuse.software) specification.
+
+The documentation in [`docs/`](docs) is licensed under [Creative Commons Attribution-NonCommercial 4.0](LICENSES/CC-BY-NC-4.0.txt) (CC BY-NC 4.0): share and adapt it with credit, but not for commercial purposes.
 
 The vetctl name, logo and other files in [`assets/`](assets) are **not** covered by the EUPL: all rights reserved, see [LICENSES/LicenseRef-vetctl-Brand.txt](LICENSES/LicenseRef-vetctl-Brand.txt). Forks must use their own name and logo.
 The logo lettering uses [Azeret Mono](https://github.com/displaay/Azeret) (SIL Open Font License 1.1), converted to paths.

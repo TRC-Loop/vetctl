@@ -7,8 +7,10 @@ hide:
 
 <!--
 SPDX-FileCopyrightText: 2026 Arne K.
-SPDX-License-Identifier: EUPL-1.2
+SPDX-License-Identifier: CC-BY-NC-4.0
 -->
+
+# vetctl { .vx-sr-only }
 
 <div class="vx-hero" markdown>
 
@@ -88,29 +90,7 @@ SPDX-License-Identifier: EUPL-1.2
 
 </div>
 
-## At a glance
-
-<div class="vx-terminal" markdown>
-
-```console
-$ sudo vetctl scan
-[17:28:04] INFO     vulns    OSV feed loaded (cached, 2h old)
-===> [17:28:05] HIGH     vulns    openssl 3.0.13: CVE-2024-XXXX (KEV, listening on 0.0.0.0:443)
-===> [17:28:05] HIGH     config   sshd: PasswordAuthentication yes
-[17:28:06] OK       disk     /dev/sda healthy
-[4/10] surface  70 / 84 [###############.....] 83.33% 2s ETA 0s
-
-Findings
-  apps     MEDIUM   nginx: server_tokens on (version disclosed)
-  config   HIGH     sshd: PasswordAuthentication yes
-  surface  CRITICAL docker: port 5432 published, bypasses ufw
-  vulns    HIGH     openssl 3.0.13: CVE-2024-XXXX (KEV, listening on 0.0.0.0:443)
-
-1 critical, 2 high, 1 medium, 0 low (79 passed)
-2 new, 1 resolved since last scan
-```
-
-</div>
+<!-- TODO: demo GIF of a scan goes here once vetctl runs end to end. -->
 
 ## Principles
 

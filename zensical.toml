@@ -10,7 +10,7 @@ repo_url = "https://github.com/TRC-Loop/vetctl"
 repo_name = "TRC-Loop/vetctl"
 edit_uri = "edit/main/docs/"
 copyright = """
-Copyright &copy; 2026 Arne K. &middot; Licensed under the EUPL-1.2
+Copyright &copy; 2026 Arne K. &middot; Code under the EUPL-1.2 &middot; Docs under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>
 """
 extra_css = ["stylesheets/extra.css"]
 

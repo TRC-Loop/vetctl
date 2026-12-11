@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2026 Arne K.
- * SPDX-License-Identifier: EUPL-1.2
+ * SPDX-License-Identifier: CC-BY-NC-4.0
  */
 
 /* vetctl brand: ink #1A1A1A / #F2F2F2, accent #E8590C */
@@ -45,10 +45,16 @@
   margin: 0.25rem;
 }
 
-/* Terminal style output blocks */
-.vx-terminal pre > code {
-  font-size: 0.72rem;
-  line-height: 1.5;
+/* Page title kept for screen readers and search, hidden behind the hero */
+.md-typeset .vx-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .md-typeset h1,

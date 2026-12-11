@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Arne K.
-SPDX-License-Identifier: EUPL-1.2
+SPDX-License-Identifier: CC-BY-NC-4.0
 -->
 
 # Contributing
@@ -22,6 +22,8 @@ Issues, ideas and pull requests are welcome on
 - Do not copy code or rules from Wazuh, Vuls or Lynis, and no CIS benchmark
   text.
 - vetctl never changes the system on its own. Checks only read.
+
+Pages in `docs/` use `SPDX-License-Identifier: CC-BY-NC-4.0` instead.
 
 ## Development
 

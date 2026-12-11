@@ -1,6 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Arne K.
-SPDX-License-Identifier: EUPL-1.2
+SPDX-License-Identifier: CC-BY-NC-4.0
 -->
 
 # Known limits
