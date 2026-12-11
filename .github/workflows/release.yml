@@ -37,6 +37,11 @@ jobs:
           umask 077
           printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/minisign.key"
           echo "MINISIGN_KEY_FILE=$RUNNER_TEMP/minisign.key" >> "$GITHUB_ENV"
+          # Sanity check without revealing the key: size and the public comment line.
+          wc -lc "$RUNNER_TEMP/minisign.key"
+          head -n 1 "$RUNNER_TEMP/minisign.key"
+          head -n 1 "$RUNNER_TEMP/minisign.key" | grep -q '^untrusted comment: minisign encrypted secret key' ||
+            { echo "::error::MINISIGN_SECRET_KEY does not look like a minisign secret key file"; exit 1; }
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
