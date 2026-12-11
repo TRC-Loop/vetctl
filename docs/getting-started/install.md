@@ -44,7 +44,17 @@ The script:
 4. creates the unprivileged system user `vetctl` and the directories from [Files and directories](../reference/files.md)
 5. installs a daily **systemd timer**, or a **cron job** when the system has no systemd
 
-Remove everything again with `sudo sh install.sh --uninstall`.
+It shows this plan and asks before changing anything (`--yes` skips the
+question). Running it again updates vetctl in place.
+
+| Option | Meaning |
+|--------|---------|
+| `--version X` | install release X instead of the latest |
+| `--bin-dir DIR` | install the binary somewhere else |
+| `--no-schedule` | skip the daily scan |
+| `-y`, `--yes` | do not ask before installing |
+| `--uninstall` | remove the binary, timer and cron job |
+| `--uninstall --purge` | also remove config, reports, caches and the `vetctl` user |
 
 ## Packages
 
