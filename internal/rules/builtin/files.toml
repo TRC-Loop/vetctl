@@ -1,0 +1,184 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+# Permissions and contents of sensitive files.
+
+[[rule]]
+id = "file-shadow-mode"
+module = "config"
+title = "/etc/shadow is not readable by others"
+finding = "/etc/shadow has mode {value}"
+severity = "critical"
+description = "/etc/shadow holds password hashes. Anyone who can read it can crack passwords offline."
+fix = ["chown root:shadow /etc/shadow 2>/dev/null || chown root:root /etc/shadow", "chmod 0640 /etc/shadow"]
+[rule.file_mode]
+path = "/etc/shadow"
+max_mode = "0640"
+owner = "root"
+
+[[rule]]
+id = "file-gshadow-mode"
+module = "config"
+title = "/etc/gshadow is not readable by others"
+finding = "/etc/gshadow has mode {value}"
+severity = "high"
+description = "/etc/gshadow holds group password hashes and group administrators."
+fix = ["chown root:shadow /etc/gshadow 2>/dev/null || chown root:root /etc/gshadow", "chmod 0640 /etc/gshadow"]
+[rule.file_mode]
+path = "/etc/gshadow"
+max_mode = "0640"
+owner = "root"
+
+[[rule]]
+id = "file-passwd-mode"
+module = "config"
+title = "/etc/passwd is only writable by root"
+finding = "/etc/passwd has mode {value}"
+severity = "critical"
+description = "Whoever can write /etc/passwd can add a user with UID 0."
+fix = ["chown root:root /etc/passwd", "chmod 0644 /etc/passwd"]
+[rule.file_mode]
+path = "/etc/passwd"
+max_mode = "0644"
+owner = "root"
+
+[[rule]]
+id = "file-group-mode"
+module = "config"
+title = "/etc/group is only writable by root"
+finding = "/etc/group has mode {value}"
+severity = "high"
+description = "Whoever can write /etc/group can add themselves to sudo, wheel or docker."
+fix = ["chown root:root /etc/group", "chmod 0644 /etc/group"]
+[rule.file_mode]
+path = "/etc/group"
+max_mode = "0644"
+owner = "root"
+
+[[rule]]
+id = "file-sudoers-mode"
+module = "config"
+title = "/etc/sudoers is read-only and owned by root"
+finding = "/etc/sudoers has mode {value}"
+severity = "critical"
+description = "A writable sudoers file gives root to whoever can write it. sudo also refuses to run with wrong permissions."
+fix = ["chown root:root /etc/sudoers", "chmod 0440 /etc/sudoers"]
+[rule.file_mode]
+path = "/etc/sudoers"
+max_mode = "0440"
+owner = "root"
+
+[[rule]]
+id = "file-sudoers-d-mode"
+module = "config"
+title = "sudoers drop-in files are read-only and owned by root"
+finding = "sudoers drop-in file with mode {value}"
+severity = "critical"
+description = "A writable file in /etc/sudoers.d gives root to whoever can write it."
+fix = ["chown root:root /etc/sudoers.d/*", "chmod 0440 /etc/sudoers.d/*"]
+[rule.file_mode]
+path = "/etc/sudoers.d/*"
+max_mode = "0440"
+owner = "root"
+
+[[rule]]
+id = "file-sshd-config-mode"
+module = "config"
+title = "/etc/ssh/sshd_config is only writable by root"
+finding = "/etc/ssh/sshd_config has mode {value}"
+severity = "high"
+description = "Whoever can write the SSH server configuration can allow root logins or add keys."
+fix = ["chown root:root /etc/ssh/sshd_config", "chmod 0644 /etc/ssh/sshd_config"]
+[rule.file_mode]
+path = "/etc/ssh/sshd_config"
+max_mode = "0644"
+owner = "root"
+
+[[rule]]
+id = "file-ssh-host-keys-mode"
+module = "config"
+title = "SSH host private keys are readable by root only"
+finding = "SSH host private key with mode {value}"
+severity = "high"
+description = "With a host private key an attacker can impersonate this server to SSH clients."
+fix = ["chmod 0600 /etc/ssh/ssh_host_*_key"]
+fix_note = "Some distributions use mode 0640 with group ssh_keys; that is fine."
+[rule.file_mode]
+path = "/etc/ssh/ssh_host_*_key"
+max_mode = "0640"
+owner = "root"
+
+[[rule]]
+id = "file-root-home-mode"
+module = "config"
+title = "/root is not accessible by other users"
+finding = "/root has mode {value}"
+severity = "medium"
+description = "Other users can list or read root's home directory, which often holds scripts, keys and shell history."
+fix = ["chmod 0700 /root"]
+[rule.file_mode]
+path = "/root"
+max_mode = "0750"
+owner = "root"
+
+[[rule]]
+id = "file-crontab-mode"
+module = "config"
+title = "/etc/crontab is only writable by root"
+finding = "/etc/crontab has mode {value}"
+severity = "critical"
+description = "Jobs in /etc/crontab run as root; whoever can write it can run anything as root."
+fix = ["chown root:root /etc/crontab", "chmod 0644 /etc/crontab"]
+[rule.file_mode]
+path = "/etc/crontab"
+max_mode = "0644"
+owner = "root"
+
+[[rule]]
+id = "file-cron-d-mode"
+module = "config"
+title = "/etc/cron.d files are only writable by root"
+finding = "/etc/cron.d file with mode {value}"
+severity = "critical"
+description = "Jobs in /etc/cron.d can run as root; whoever can write them can run anything as root."
+fix = ["chown root:root /etc/cron.d/*", "chmod 0644 /etc/cron.d/*"]
+[rule.file_mode]
+path = "/etc/cron.d/*"
+max_mode = "0644"
+owner = "root"
+
+[[rule]]
+id = "file-hosts-equiv-absent"
+module = "config"
+title = "no /etc/hosts.equiv host trust"
+finding = "host based trust file present: {value}"
+severity = "medium"
+description = "hosts.equiv trusts users from other hosts without a password (rsh/rlogin style). Nothing modern needs it."
+fix = ["rm /etc/hosts.equiv"]
+[rule.path_absent]
+path = "/etc/hosts.equiv"
+
+[[rule]]
+id = "file-root-rhosts-absent"
+module = "config"
+title = "no .rhosts file for root"
+finding = "root .rhosts file present: {value}"
+severity = "high"
+description = ".rhosts lets other hosts log in as root without a password if an r-service or rhosts based SSH is enabled."
+fix = ["rm /root/.rhosts"]
+[rule.path_absent]
+path = "/root/.rhosts"
+
+[[rule]]
+id = "sudoers-no-authenticate"
+module = "config"
+title = "sudo always asks for authentication"
+finding = "sudo authentication disabled globally ({value})"
+severity = "high"
+description = "\"Defaults !authenticate\" turns off password prompts for every sudo rule."
+fix = ["visudo"]
+fix_note = "Remove the \"Defaults !authenticate\" line with visudo."
+[rule.file_contains]
+path = "/etc/sudoers"
+regex = '^\s*Defaults\s+!authenticate'
+must_match = false

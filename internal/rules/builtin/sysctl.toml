@@ -1,0 +1,202 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+# Kernel parameters, read from /proc/sys. Persist fixes in a file under
+# /etc/sysctl.d/ so they survive a reboot.
+
+[[rule]]
+id = "sysctl-aslr"
+module = "config"
+title = "sysctl: kernel.randomize_va_space = 2"
+finding = "sysctl: kernel.randomize_va_space = {value}"
+severity = "high"
+description = "Address space layout randomization is reduced or off, which makes memory corruption exploits much easier."
+fix = ["sysctl -w kernel.randomize_va_space=2", "echo 'kernel.randomize_va_space = 2' > /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/sysctl/kernel.html#randomize-va-space"]
+[rule.sysctl]
+key = "kernel.randomize_va_space"
+expect = ["2"]
+
+[[rule]]
+id = "sysctl-rp-filter"
+module = "config"
+title = "sysctl: reverse path filtering on"
+finding = "sysctl: net.ipv4.conf.all.rp_filter = {value}"
+severity = "medium"
+description = "Without reverse path filtering the host accepts packets with spoofed source addresses on interfaces they cannot come from."
+fix = ["sysctl -w net.ipv4.conf.all.rp_filter=1", "echo 'net.ipv4.conf.all.rp_filter = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+fix_note = "Use 2 (loose mode) on hosts with asymmetric routing, multiple uplinks or some VPN setups."
+references = ["https://docs.kernel.org/networking/ip-sysctl.html"]
+[rule.sysctl]
+key = "net.ipv4.conf.all.rp_filter"
+expect = ["1", "2"]
+
+[[rule]]
+id = "sysctl-accept-redirects"
+module = "config"
+title = "sysctl: ICMP redirects ignored (IPv4)"
+finding = "sysctl: net.ipv4.conf.all.accept_redirects = {value}"
+severity = "medium"
+description = "Accepting ICMP redirects lets an attacker on the local network change the host's routes."
+fix = ["sysctl -w net.ipv4.conf.all.accept_redirects=0", "echo 'net.ipv4.conf.all.accept_redirects = 0' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/networking/ip-sysctl.html"]
+[rule.sysctl]
+key = "net.ipv4.conf.all.accept_redirects"
+expect = ["0"]
+
+[[rule]]
+id = "sysctl-accept-redirects-v6"
+module = "config"
+title = "sysctl: ICMP redirects ignored (IPv6)"
+finding = "sysctl: net.ipv6.conf.all.accept_redirects = {value}"
+severity = "low"
+description = "Accepting IPv6 ICMP redirects lets an attacker on the local network change the host's routes."
+fix = ["sysctl -w net.ipv6.conf.all.accept_redirects=0", "echo 'net.ipv6.conf.all.accept_redirects = 0' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/networking/ip-sysctl.html"]
+[rule.sysctl]
+key = "net.ipv6.conf.all.accept_redirects"
+expect = ["0"]
+
+[[rule]]
+id = "sysctl-send-redirects"
+module = "config"
+title = "sysctl: ICMP redirects not sent"
+finding = "sysctl: net.ipv4.conf.all.send_redirects = {value}"
+severity = "low"
+description = "Only routers need to send ICMP redirects. On other hosts it leaks routing information."
+fix = ["sysctl -w net.ipv4.conf.all.send_redirects=0", "echo 'net.ipv4.conf.all.send_redirects = 0' >> /etc/sysctl.d/60-vetctl.conf"]
+fix_note = "Ignore this on hosts that really act as routers."
+references = ["https://docs.kernel.org/networking/ip-sysctl.html"]
+[rule.sysctl]
+key = "net.ipv4.conf.all.send_redirects"
+expect = ["0"]
+
+[[rule]]
+id = "sysctl-source-route"
+module = "config"
+title = "sysctl: source routed packets dropped"
+finding = "sysctl: net.ipv4.conf.all.accept_source_route = {value}"
+severity = "medium"
+description = "Source routed packets let the sender choose the path through the network and can bypass filtering."
+fix = ["sysctl -w net.ipv4.conf.all.accept_source_route=0", "echo 'net.ipv4.conf.all.accept_source_route = 0' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/networking/ip-sysctl.html"]
+[rule.sysctl]
+key = "net.ipv4.conf.all.accept_source_route"
+expect = ["0"]
+
+[[rule]]
+id = "sysctl-syncookies"
+module = "config"
+title = "sysctl: TCP SYN cookies on"
+finding = "sysctl: net.ipv4.tcp_syncookies = {value}"
+severity = "medium"
+description = "SYN cookies keep the host reachable during SYN flood attacks."
+fix = ["sysctl -w net.ipv4.tcp_syncookies=1", "echo 'net.ipv4.tcp_syncookies = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/networking/ip-sysctl.html"]
+[rule.sysctl]
+key = "net.ipv4.tcp_syncookies"
+expect = ["1"]
+
+[[rule]]
+id = "sysctl-icmp-broadcast"
+module = "config"
+title = "sysctl: broadcast pings ignored"
+finding = "sysctl: net.ipv4.icmp_echo_ignore_broadcasts = {value}"
+severity = "low"
+description = "Answering broadcast pings makes the host usable as an amplifier in smurf attacks."
+fix = ["sysctl -w net.ipv4.icmp_echo_ignore_broadcasts=1", "echo 'net.ipv4.icmp_echo_ignore_broadcasts = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/networking/ip-sysctl.html"]
+[rule.sysctl]
+key = "net.ipv4.icmp_echo_ignore_broadcasts"
+expect = ["1"]
+
+[[rule]]
+id = "sysctl-kptr-restrict"
+module = "config"
+title = "sysctl: kernel pointers hidden"
+finding = "sysctl: kernel.kptr_restrict = {value}"
+severity = "low"
+description = "Kernel addresses in /proc are visible to unprivileged users, which helps kernel exploits defeat KASLR."
+fix = ["sysctl -w kernel.kptr_restrict=1", "echo 'kernel.kptr_restrict = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/sysctl/kernel.html#kptr-restrict"]
+[rule.sysctl]
+key = "kernel.kptr_restrict"
+min = 1
+
+[[rule]]
+id = "sysctl-dmesg-restrict"
+module = "config"
+title = "sysctl: dmesg restricted to root"
+finding = "sysctl: kernel.dmesg_restrict = {value}"
+severity = "low"
+description = "Unprivileged users can read the kernel log, which may contain addresses and hardware details useful for exploits."
+fix = ["sysctl -w kernel.dmesg_restrict=1", "echo 'kernel.dmesg_restrict = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/sysctl/kernel.html#dmesg-restrict"]
+[rule.sysctl]
+key = "kernel.dmesg_restrict"
+expect = ["1"]
+
+[[rule]]
+id = "sysctl-protected-symlinks"
+module = "config"
+title = "sysctl: symlink protection on"
+finding = "sysctl: fs.protected_symlinks = {value}"
+severity = "medium"
+description = "Without symlink protection, symlinks in world-writable sticky directories such as /tmp can trick privileged programs into writing elsewhere."
+fix = ["sysctl -w fs.protected_symlinks=1", "echo 'fs.protected_symlinks = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/sysctl/fs.html#protected-symlinks"]
+[rule.sysctl]
+key = "fs.protected_symlinks"
+expect = ["1"]
+
+[[rule]]
+id = "sysctl-protected-hardlinks"
+module = "config"
+title = "sysctl: hardlink protection on"
+finding = "sysctl: fs.protected_hardlinks = {value}"
+severity = "medium"
+description = "Without hardlink protection, users can hard link files they do not own, a classic way to attack privileged programs."
+fix = ["sysctl -w fs.protected_hardlinks=1", "echo 'fs.protected_hardlinks = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/sysctl/fs.html#protected-hardlinks"]
+[rule.sysctl]
+key = "fs.protected_hardlinks"
+expect = ["1"]
+
+[[rule]]
+id = "sysctl-suid-dumpable"
+module = "config"
+title = "sysctl: no core dumps of setuid programs"
+finding = "sysctl: fs.suid_dumpable = {value}"
+severity = "low"
+description = "Core dumps of setuid programs can leak secrets such as password hashes from privileged processes."
+fix = ["sysctl -w fs.suid_dumpable=0", "echo 'fs.suid_dumpable = 0' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/sysctl/fs.html#suid-dumpable"]
+[rule.sysctl]
+key = "fs.suid_dumpable"
+expect = ["0"]
+
+[[rule]]
+id = "sysctl-unprivileged-bpf"
+module = "config"
+title = "sysctl: unprivileged BPF disabled"
+finding = "sysctl: kernel.unprivileged_bpf_disabled = {value}"
+severity = "medium"
+description = "Unprivileged BPF has been the entry point for many local privilege escalation exploits."
+fix = ["sysctl -w kernel.unprivileged_bpf_disabled=1", "echo 'kernel.unprivileged_bpf_disabled = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/sysctl/kernel.html#unprivileged-bpf-disabled"]
+[rule.sysctl]
+key = "kernel.unprivileged_bpf_disabled"
+min = 1
+
+[[rule]]
+id = "sysctl-ptrace-scope"
+module = "config"
+title = "sysctl: ptrace limited to parent processes"
+finding = "sysctl: kernel.yama.ptrace_scope = {value}"
+severity = "low"
+description = "Any process can attach to other processes of the same user and read their memory, for example SSH agent keys or browser sessions."
+fix = ["sysctl -w kernel.yama.ptrace_scope=1", "echo 'kernel.yama.ptrace_scope = 1' >> /etc/sysctl.d/60-vetctl.conf"]
+references = ["https://docs.kernel.org/admin-guide/LSM/Yama.html"]
+[rule.sysctl]
+key = "kernel.yama.ptrace_scope"
+min = 1
