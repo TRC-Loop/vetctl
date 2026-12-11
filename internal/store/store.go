@@ -57,8 +57,14 @@ func (s Store) Latest() (*report.Report, error) {
 	return rs[0], nil
 }
 
-// Recent returns up to n reports, newest first. Unreadable files are skipped.
-func (s Store) Recent(n int) ([]*report.Report, error) {
+// Recent returns up to n full (not partial) reports, newest first.
+// Unreadable files are skipped.
+func (s Store) Recent(n int) ([]*report.Report, error) { return s.recent(n, false) }
+
+// RecentAll is Recent including partial scans.
+func (s Store) RecentAll(n int) ([]*report.Report, error) { return s.recent(n, true) }
+
+func (s Store) recent(n int, partial bool) ([]*report.Report, error) {
 	paths, err := s.List()
 	if err != nil {
 		return nil, err
@@ -66,7 +72,7 @@ func (s Store) Recent(n int) ([]*report.Report, error) {
 	var out []*report.Report
 	for i := len(paths) - 1; i >= 0 && len(out) < n; i-- {
 		r, err := report.Load(paths[i])
-		if err != nil {
+		if err != nil || (r.Partial && !partial) {
 			continue
 		}
 		out = append(out, r)

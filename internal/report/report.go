@@ -33,6 +33,9 @@ type Report struct {
 	FinishedAt time.Time                  `json:"finished_at"`
 	DurationMS int64                      `json:"duration_ms"`
 	Options    Options                    `json:"options"`
+	// Partial is true for scans limited to some modules or software. Partial
+	// scans are kept in history but never used as the baseline for the next scan.
+	Partial bool `json:"partial"`
 	Modules    []Module                   `json:"modules"`
 	Findings   []finding.Finding          `json:"findings"`
 	Passed     []finding.Check            `json:"passed"`
@@ -48,6 +51,7 @@ type Options struct {
 	FSDeep     bool     `json:"fs_deep"`
 	Offline    bool     `json:"offline"`
 	Modules    []string `json:"modules,omitempty"`
+	Targets    []string `json:"targets,omitempty"`
 }
 
 // Module is the per module result.
@@ -110,8 +114,8 @@ func (r *Report) Find(id string) (finding.Finding, bool) {
 	return finding.Finding{}, false
 }
 
-// Finalize computes the summary and the changes against prev.
-func (r *Report) Finalize(prev *Report) {
+// Recount recomputes the summary, e.g. after acceptances changed.
+func (r *Report) Recount() {
 	r.Summary = Summary{Passed: len(r.Passed)}
 	for _, f := range r.Findings {
 		if f.Accepted != nil {
@@ -120,8 +124,17 @@ func (r *Report) Finalize(prev *Report) {
 		}
 		r.Summary.Add(f.Severity)
 	}
+}
+
+// Finalize computes the summary and the changes against prev.
+func (r *Report) Finalize(prev *Report) {
+	r.Recount()
 	finding.Sort(r.Findings)
 	r.Changes = Diff(prev, r)
+	if r.Partial {
+		// A partial scan did not look at everything, so absence proves nothing.
+		r.Changes.Resolved = []string{}
+	}
 	if r.Errors == nil {
 		r.Errors = []Error{}
 	}

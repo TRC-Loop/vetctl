@@ -19,6 +19,9 @@ func New() *Module { return &Module{} }
 func (*Module) Name() string        { return "vulns" }
 func (*Module) Description() string { return "Vulnerable packages, app dependencies, EOL, Docker" }
 
+// SupportsTargets: with targets, only matching packages and images are checked.
+func (*Module) SupportsTargets() bool { return true }
+
 func (*Module) Run(ctx context.Context, env *scan.Env, r *scan.Reporter) error {
 	return scan.Skip("not implemented yet")
 }

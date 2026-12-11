@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -45,6 +46,91 @@ type Options struct {
 	FSDeep     bool
 	Offline    bool
 	Modules    []string
+	// Targets limits the scan to named software (vetctl scan nginx docker).
+	// Empty means everything. Values are normalized with NormalizeTarget.
+	Targets []string
+}
+
+// Targeted is implemented by modules that can limit themselves to the
+// software named in Options.Targets. When targets are given, only
+// targeted modules run.
+type Targeted interface {
+	SupportsTargets() bool
+}
+
+var targetAliases = map[string]string{
+	"apache2":             "apache",
+	"httpd":               "apache",
+	"nginx-proxy-manager": "npm",
+	"nginxproxymanager":   "npm",
+	"npm":                 "npm",
+	"dockerd":             "docker",
+	"containers":          "docker",
+	"sshd":                "openssh",
+	"ssh":                 "openssh",
+}
+
+// NormalizeTarget lower-cases a target and resolves aliases
+// ("httpd" and "apache2" become "apache", "nginx-proxy-manager" becomes "npm").
+func NormalizeTarget(t string) string {
+	t = strings.ToLower(strings.TrimSpace(t))
+	if a, ok := targetAliases[t]; ok {
+		return a
+	}
+	return t
+}
+
+// Wants reports whether the scan covers any of the given software names.
+// It is true when no targets are set.
+func (o Options) Wants(names ...string) bool {
+	if len(o.Targets) == 0 {
+		return true
+	}
+	for _, t := range o.Targets {
+		for _, n := range names {
+			if NormalizeTarget(n) == t {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// MatchesTarget reports whether a package or image name belongs to one of
+// the targets (exact, or prefix followed by a separator, e.g. "nginx" matches
+// "nginx-common" and "nginx:1.27"). True when no targets are set.
+func (o Options) MatchesTarget(name string) bool {
+	if len(o.Targets) == 0 {
+		return true
+	}
+	name = strings.ToLower(name)
+	if i := strings.LastIndex(name, "/"); i >= 0 {
+		name = name[i+1:]
+	}
+	for _, t := range o.Targets {
+		cands := []string{t}
+		switch t {
+		case "apache":
+			cands = append(cands, "apache2", "httpd")
+		case "npm":
+			cands = append(cands, "nginx-proxy-manager")
+		case "docker":
+			cands = append(cands, "docker.io", "docker-ce", "containerd", "moby", "runc")
+		case "openssh":
+			cands = append(cands, "openssh-server", "openssh-client")
+		}
+		for _, c := range cands {
+			if name == c {
+				return true
+			}
+			for _, sep := range []string{"-", ":", "_", "."} {
+				if strings.HasPrefix(name, c+sep) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // Env is everything a module may use. Modules must only read the system
@@ -251,11 +337,13 @@ func (e *Engine) Run(ctx context.Context, env *Env) *report.Report {
 		Version:   e.Version,
 		Host:      env.Host,
 		StartedAt: start,
+		Partial:   len(env.Opts.Modules) > 0 || len(env.Opts.Targets) > 0,
 		Options: report.Options{
 			DockerDeep: env.Opts.DockerDeep,
 			FSDeep:     env.Opts.FSDeep,
 			Offline:    env.Opts.Offline,
 			Modules:    env.Opts.Modules,
+			Targets:    env.Opts.Targets,
 		},
 	}
 	for i, m := range e.Modules {

@@ -63,8 +63,23 @@ func HTTPClient(cfg *config.Config) *http.Client {
 	return &http.Client{Timeout: cfg.Feeds.Timeout.Duration, Transport: uaTransport{http.DefaultTransport}}
 }
 
-// SelectModules filters the module list by config and explicit names.
-func SelectModules(cfg *config.Config, names []string) ([]scan.Module, error) {
+// SelectModules filters the module list by config, explicit names and
+// software targets: with targets, only modules that support them run.
+func SelectModules(cfg *config.Config, names, targets []string) ([]scan.Module, error) {
+	mods, err := selectByName(cfg, names)
+	if err != nil || len(targets) == 0 {
+		return mods, err
+	}
+	var out []scan.Module
+	for _, m := range mods {
+		if t, ok := m.(scan.Targeted); ok && t.SupportsTargets() {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+func selectByName(cfg *config.Config, names []string) ([]scan.Module, error) {
 	all := modules.All()
 	known := modules.Names()
 	for _, n := range names {
@@ -90,7 +105,10 @@ func SelectModules(cfg *config.Config, names []string) ([]scan.Module, error) {
 
 // Run performs a scan.
 func Run(ctx context.Context, cfg *config.Config, opts Options, sink scan.Sink) (*Result, error) {
-	mods, err := SelectModules(cfg, opts.Scan.Modules)
+	for i, t := range opts.Scan.Targets {
+		opts.Scan.Targets[i] = scan.NormalizeTarget(t)
+	}
+	mods, err := SelectModules(cfg, opts.Scan.Modules, opts.Scan.Targets)
 	if err != nil {
 		return nil, err
 	}

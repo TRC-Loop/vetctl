@@ -29,6 +29,7 @@ type Config struct {
 	Vulns      Vulns      `toml:"vulns"`
 	Docker     Docker     `toml:"docker"`
 	Hardening  Hardening  `toml:"hardening"`
+	Apps       Apps       `toml:"apps"`
 	Surface    Surface    `toml:"surface"`
 	Logins     Logins     `toml:"logins"`
 	Secrets    Secrets    `toml:"secrets"`
@@ -130,6 +131,47 @@ type Hardening struct {
 	UnusedAccountDays int      `toml:"unused_account_days"`
 	IgnoreUsers       []string `toml:"ignore_users"`
 	SensitivePaths    []string `toml:"sensitive_paths"`
+}
+
+// Apps configures the software specific checks (Docker, nginx, Apache,
+// Nginx Proxy Manager).
+type Apps struct {
+	Docker AppDocker `toml:"docker"`
+	Nginx  AppWeb    `toml:"nginx"`
+	Apache AppWeb    `toml:"apache"`
+	NPM    AppNPM    `toml:"npm"`
+}
+
+// AppDocker configures Docker checks.
+type AppDocker struct {
+	Enabled bool `toml:"enabled"`
+	// Containers (names) allowed to be privileged, use the host network or
+	// mount the Docker socket, e.g. monitoring agents or Portainer.
+	AllowPrivileged  []string `toml:"allow_privileged"`
+	AllowSocketMount []string `toml:"allow_socket_mount"`
+	AllowHostNetwork []string `toml:"allow_host_network"`
+	AllowRoot        []string `toml:"allow_root"`
+	DaemonConfig     string   `toml:"daemon_config"`
+}
+
+// AppWeb configures nginx or Apache checks.
+type AppWeb struct {
+	Enabled bool `toml:"enabled"`
+	// Containers checks the web server inside running containers too.
+	Containers bool `toml:"containers"`
+	// RequireHeaders lists response headers every TLS server block should set.
+	RequireHeaders []string `toml:"require_headers"`
+	// IgnoreServers skips server names / virtual hosts.
+	IgnoreServers []string `toml:"ignore_servers"`
+}
+
+// AppNPM configures Nginx Proxy Manager checks.
+type AppNPM struct {
+	Enabled bool `toml:"enabled"`
+	// AdminPublicOK accepts the admin UI (port 81) being reachable from outside.
+	AdminPublicOK bool `toml:"admin_public_ok"`
+	// DataDirs overrides auto-detection of the /data volume on the host.
+	DataDirs []string `toml:"data_dirs"`
 }
 
 // Surface configures the attack surface module.
@@ -355,6 +397,14 @@ func Default() *Config {
 		Hardening: Hardening{
 			UnusedAccountDays: 90,
 			SensitivePaths:    []string{"/etc/shadow", "/etc/gshadow", "/etc/passwd", "/etc/group", "/etc/sudoers", "/etc/ssh/sshd_config", "/root", "/etc/crontab"},
+		},
+		Apps: Apps{
+			Docker: AppDocker{Enabled: true, DaemonConfig: "/etc/docker/daemon.json"},
+			Nginx: AppWeb{Enabled: true, Containers: true,
+				RequireHeaders: []string{"Strict-Transport-Security", "X-Content-Type-Options"}},
+			Apache: AppWeb{Enabled: true, Containers: true,
+				RequireHeaders: []string{"Strict-Transport-Security", "X-Content-Type-Options"}},
+			NPM: AppNPM{Enabled: true},
 		},
 		Surface: Surface{
 			AllowedPublicPorts: []int{22, 80, 443},

@@ -6,6 +6,7 @@ package modules
 
 import (
 	"github.com/TRC-Loop/vetctl/internal/modules/activity"
+	"github.com/TRC-Loop/vetctl/internal/modules/apps"
 	"github.com/TRC-Loop/vetctl/internal/modules/disk"
 	"github.com/TRC-Loop/vetctl/internal/modules/hardening"
 	"github.com/TRC-Loop/vetctl/internal/modules/logins"
@@ -22,6 +23,7 @@ func All() []scan.Module {
 	return []scan.Module{
 		vulns.New(),
 		hardening.New(),
+		apps.New(),
 		surface.New(),
 		logins.New(),
 		secrets.New(),

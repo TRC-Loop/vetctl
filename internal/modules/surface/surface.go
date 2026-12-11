@@ -19,6 +19,9 @@ func New() *Module { return &Module{} }
 func (*Module) Name() string        { return "surface" }
 func (*Module) Description() string { return "Open ports, Docker firewall bypass, TLS" }
 
+// SupportsTargets: with targets, only sockets of matching processes and containers are checked.
+func (*Module) SupportsTargets() bool { return true }
+
 func (*Module) Run(ctx context.Context, env *scan.Env, r *scan.Reporter) error {
 	return scan.Skip("not implemented yet")
 }
