@@ -1,0 +1,145 @@
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+
+[project]
+site_name = "vetctl"
+site_description = "Lightweight, self-hosted Linux server health and security agent"
+site_author = "Arne K."
+site_url = "https://trc-loop.github.io/vetctl/"
+repo_url = "https://github.com/TRC-Loop/vetctl"
+repo_name = "TRC-Loop/vetctl"
+edit_uri = "edit/main/docs/"
+copyright = """
+Copyright &copy; 2026 Arne K. &middot; Licensed under the EUPL-1.2
+"""
+extra_css = ["stylesheets/extra.css"]
+
+nav = [
+  { "Home" = "index.md" },
+  { "Getting started" = [
+    { "Install" = "getting-started/install.md" },
+    { "First scan" = "getting-started/first-scan.md" },
+    { "Scheduling" = "getting-started/scheduling.md" },
+  ] },
+  { "Guide" = [
+    { "Modules" = "guide/modules.md" },
+    { "Docker, nginx, Apache, NPM" = "guide/apps.md" },
+    { "Scanning specific software" = "guide/targeted-scans.md" },
+    { "Deep scans and filesystem scope" = "guide/scope.md" },
+    { "Findings, fixes and accepted risks" = "guide/findings.md" },
+    { "Prioritisation" = "guide/prioritisation.md" },
+    { "Drift" = "guide/drift.md" },
+    { "Notifications" = "guide/notifications.md" },
+    { "Watcher" = "guide/watcher.md" },
+    { "Versions export" = "guide/versions.md" },
+    { "Feeds and network use" = "guide/feeds.md" },
+    { "Custom rules" = "guide/rules.md" },
+  ] },
+  { "CLI" = [
+    { "Overview" = "cli/index.md" },
+    { "scan" = "cli/scan.md" },
+    { "status" = "cli/status.md" },
+    { "show" = "cli/show.md" },
+    { "accept" = "cli/accept.md" },
+    { "unaccept" = "cli/unaccept.md" },
+    { "accepted" = "cli/accepted.md" },
+    { "diff" = "cli/diff.md" },
+    { "report" = "cli/report.md" },
+    { "history" = "cli/history.md" },
+    { "versions" = "cli/versions.md" },
+    { "feeds" = "cli/feeds.md" },
+    { "watch" = "cli/watch.md" },
+    { "canary" = "cli/canary.md" },
+    { "update" = "cli/update.md" },
+    { "version" = "cli/version.md" },
+  ] },
+  { "Reference" = [
+    { "Configuration" = "reference/configuration.md" },
+    { "Report schema" = "reference/report-schema.md" },
+    { "Exit codes" = "reference/exit-codes.md" },
+    { "Files and directories" = "reference/files.md" },
+    { "Supported platforms" = "reference/platforms.md" },
+  ] },
+  { "Project" = [
+    { "Status and roadmap" = "project/status.md" },
+    { "Known limits" = "project/limits.md" },
+    { "Contributing" = "project/contributing.md" },
+    { "License" = "project/license.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "assets/vetctl-icon-light.svg"
+favicon = "assets/vetctl-icon-square-dark.svg"
+features = [
+  "announce.dismiss",
+  "content.action.edit",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.code.select",
+  "content.tabs.link",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[project.theme.font]
+text = "Inter"
+code = "Azeret Mono"
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/TRC-Loop/vetctl"
+
+[project.markdown_extensions.abbr]
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.def_list]
+[project.markdown_extensions.footnotes]
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions.toc]
+permalink = true
+[project.markdown_extensions.pymdownx.betterem]
+[project.markdown_extensions.pymdownx.details]
+[project.markdown_extensions.pymdownx.emoji]
+emoji_generator = "zensical.extensions.emoji.to_svg"
+emoji_index = "zensical.extensions.emoji.twemoji"
+[project.markdown_extensions.pymdownx.highlight]
+anchor_linenums = true
+line_spans = "__span"
+pygments_lang_class = true
+[project.markdown_extensions.pymdownx.inlinehilite]
+[project.markdown_extensions.pymdownx.keys]
+[project.markdown_extensions.pymdownx.magiclink]
+[project.markdown_extensions.pymdownx.mark]
+[project.markdown_extensions.pymdownx.superfences]
+custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" }
+]
+[project.markdown_extensions.pymdownx.tabbed]
+alternate_style = true
+combine_header_slug = true
+[project.markdown_extensions.pymdownx.tasklist]
+custom_checkbox = true

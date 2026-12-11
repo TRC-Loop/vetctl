@@ -1,0 +1,63 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Arne K.
+ * SPDX-License-Identifier: EUPL-1.2
+ */
+
+/* vetctl brand: ink #1A1A1A / #F2F2F2, accent #E8590C */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #1a1a1a;
+  --md-primary-fg-color--light: #2b2b2b;
+  --md-primary-fg-color--dark: #0f0f0f;
+  --md-primary-bg-color: #f2f2f2;
+  --md-primary-bg-color--light: #f2f2f2b3;
+  --md-accent-fg-color: #e8590c;
+  --md-accent-fg-color--transparent: #e8590c1a;
+  --md-typeset-a-color: #c2410c;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #141414;
+  --md-primary-fg-color--light: #222222;
+  --md-primary-fg-color--dark: #0a0a0a;
+  --md-primary-bg-color: #f2f2f2;
+  --md-accent-fg-color: #f97316;
+  --md-accent-fg-color--transparent: #f973161a;
+  --md-typeset-a-color: #fb923c;
+  --md-default-bg-color: #161616;
+}
+
+/* Hero on the home page */
+.vx-hero {
+  text-align: center;
+  margin: 1.5rem 0 2.5rem;
+}
+.vx-hero img {
+  width: min(420px, 80%);
+}
+.vx-hero p.vx-tagline {
+  font-size: 1.15rem;
+  margin: 1rem auto 1.5rem;
+  max-width: 40rem;
+  color: var(--md-default-fg-color--light);
+}
+.vx-hero .md-button {
+  margin: 0.25rem;
+}
+
+/* Terminal style output blocks */
+.vx-terminal pre > code {
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.md-typeset h1,
+.md-typeset h2 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The [v] mark uses the accent */
+.vx-accent {
+  color: var(--md-accent-fg-color);
+}
