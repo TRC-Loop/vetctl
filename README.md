@@ -218,7 +218,7 @@ go build -o vetctl .
 
 ## Contributing
 
-Issues and ideas are welcome. Every source file carries SPDX headers, and commits are signed off (`git commit -s`, [DCO](https://developercertificate.org/)).
+Issues, ideas and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first: commits are signed off (`git commit -s`, [DCO](DCO.md)) and every source file carries SPDX headers.
 
 ## License
 

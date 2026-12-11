@@ -26,3 +26,11 @@ go.work.sum
 
 # env file
 .env
+
+# Built binary and release output
+/vetctl
+/dist/
+
+# Docs build output (zensical build)
+/site/
+.cache/
