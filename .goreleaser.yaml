@@ -55,7 +55,7 @@ signs:
       - -s
       - "{{ .Env.MINISIGN_KEY_FILE }}"
       - -t
-      - "vetctl v{{ .Version }} {{ .Os }}/{{ .Arch }}{{ if .Arm }}v{{ .Arm }}{{ end }}"
+      - "vetctl v{{ .Version }} ${artifactName}"
       - -m
       - "${artifact}"
       - -x
