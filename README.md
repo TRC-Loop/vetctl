@@ -5,7 +5,13 @@ SPDX-License-Identifier: EUPL-1.2
 
 <div align="center">
 
-# vetctl
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/svg/vetctl-lockup-light.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/logo/svg/vetctl-lockup-dark.svg">
+  <img alt="vetctl" src="assets/logo/svg/vetctl-lockup-dark.svg" width="420">
+</picture>
+
+<br>
 
 **Lightweight, self-hosted Linux server health and security agent.**
 
@@ -220,4 +226,5 @@ vetctl is licensed under the [European Union Public Licence v1.2](LICENSE) (EUPL
 A German version is available in [LICENSE.de](LICENSE.de); all official language versions of the EUPL are equally valid.
 Files carry [SPDX](https://spdx.dev) identifiers following the [REUSE](https://reuse.software) specification.
 
+The logo lettering uses [Azeret Mono](https://github.com/displaay/Azeret) (SIL Open Font License 1.1), converted to paths.
 GeoIP data from [DB-IP](https://db-ip.com) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
