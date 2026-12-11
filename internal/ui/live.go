@@ -22,7 +22,69 @@ const (
 	Quiet Verbosity = iota - 1
 	Normal
 	Verbose
+	// Trace also prints every status change: each command run, download
+	// and lookup.
+	Trace
 )
+
+// tally counts what a module produced, for its summary line.
+type tally struct{ passed, found, warned, errors int }
+
+func (t *tally) add(lv scan.Level) {
+	switch lv {
+	case scan.OK:
+		t.passed++
+	case scan.Found:
+		t.found++
+	case scan.Warn:
+		t.warned++
+	case scan.Error:
+		t.errors++
+	}
+}
+
+// moduleLine renders the start line of a module.
+func moduleStartLine(s Style, index, total int, name string) string {
+	return s.Dim("["+time.Now().Format("15:04:05")+"]") + " " + s.Accent(Pad(">>>", 8)) + " " + Pad(name, 8) + " " + s.Dim(fmt.Sprintf("module %d of %d", index, total))
+}
+
+// moduleEndLine renders the summary line of a finished module.
+func moduleEndLine(s Style, name string, dur time.Duration, t tally) string {
+	parts := []string{fmt.Sprintf("%d passed", t.passed)}
+	f := fmt.Sprintf("%d %s", t.found, plural(t.found, "finding", "findings"))
+	if t.found > 0 {
+		f = s.Bold(f)
+	}
+	parts = append(parts, f)
+	if t.warned > 0 {
+		parts = append(parts, s.Yellow(fmt.Sprintf("%d %s", t.warned, plural(t.warned, "warning", "warnings"))))
+	}
+	if t.errors > 0 {
+		parts = append(parts, s.Red(fmt.Sprintf("%d %s", t.errors, plural(t.errors, "error", "errors"))))
+	}
+	return s.Dim("["+time.Now().Format("15:04:05")+"]") + " " + s.Green(Pad("DONE", 8)) + " " + Pad(name, 8) + " " +
+		strings.Join(parts, ", ") + s.Dim(" in "+dur.Round(10*time.Millisecond).String())
+}
+
+// traceLine renders a status change at -vv.
+func traceLine(s Style, module string, st scan.Status) string {
+	text := st.Text
+	if st.Total > 0 {
+		if st.Bytes {
+			text += " (" + sizeOf(st.Total) + ")"
+		} else {
+			text += fmt.Sprintf(" (%d)", st.Total)
+		}
+	}
+	return s.Dim("["+time.Now().Format("15:04:05")+"]") + " " + s.Dim(Pad("TRACE", 8)) + " " + Pad(module, 8) + " " + s.Dim(text)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
 
 // The bar leaves room for a status text after it (what is happening now).
 const barTemplate = `{{string . "prefix"}} {{counters . }} {{bar . "[" "#" "#" "." "]"}} {{percent . }} {{etime . }}`
@@ -48,6 +110,8 @@ type Live struct {
 	status  scan.Status
 	since   time.Time // when the current status text started
 	frame   int
+	module  string
+	tally   tally
 }
 
 var spinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
@@ -125,6 +189,10 @@ func (l *Live) Status(st scan.Status) {
 	}
 	if st.Text != l.status.Text {
 		l.since = time.Now()
+		if l.verb >= Trace && st.Text != "" {
+			l.clearBar()
+			fmt.Fprintln(l.w, traceLine(l.style, l.module, st))
+		}
 	}
 	l.status = st
 	l.drawBar()
@@ -148,6 +216,10 @@ func (l *Live) ModuleStart(index, total int, name string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.clearBar()
+	l.module, l.tally = name, tally{}
+	if l.verb > Quiet {
+		fmt.Fprintln(l.w, moduleStartLine(l.style, index, total, name))
+	}
 	bar := pb.New(0)
 	bar.SetTemplateString(barTemplate)
 	bar.Set(pb.Static, true)
@@ -195,11 +267,14 @@ func (l *Live) Progress(done, total int) {
 }
 
 // ModuleEnd removes the bar.
-func (l *Live) ModuleEnd(string, time.Duration) {
+func (l *Live) ModuleEnd(name string, dur time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.clearBar()
 	l.bar = nil
+	if l.verb > Quiet {
+		fmt.Fprintln(l.w, moduleEndLine(l.style, name, dur, l.tally))
+	}
 }
 
 // Close stops the redraw ticker and clears the bar.
@@ -219,6 +294,9 @@ func (l *Live) Close() {
 
 // Event prints a log line above the bar.
 func (l *Live) Event(e scan.Event) {
+	l.mu.Lock()
+	l.tally.add(e.Level)
+	l.mu.Unlock()
 	if l.verb == Quiet {
 		return
 	}
@@ -261,24 +339,54 @@ func FormatEvent(s Style, e scan.Event) string {
 // Lines is a scan.Sink for non-interactive stderr with -v: plain log lines,
 // no redraws, no bar.
 type Lines struct {
-	mu   sync.Mutex
-	w    io.Writer
-	verb Verbosity
+	mu     sync.Mutex
+	w      io.Writer
+	verb   Verbosity
+	module string
+	status string
+	tally  tally
 }
 
 // NewLines creates a line sink.
 func NewLines(w io.Writer, verb Verbosity) *Lines { return &Lines{w: w, verb: verb} }
 
-func (l *Lines) ModuleStart(index, total int, name string) {}
-func (l *Lines) Progress(int, int)                         {}
-func (l *Lines) Status(scan.Status)                        {}
-func (l *Lines) ModuleEnd(string, time.Duration)           {}
+func (l *Lines) ModuleStart(index, total int, name string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.module, l.status, l.tally = name, "", tally{}
+	fmt.Fprintln(l.w, moduleStartLine(Style{}, index, total, name))
+}
 
-func (l *Lines) Event(e scan.Event) {
-	if e.Level == scan.Debug && l.verb < Verbose {
+func (l *Lines) Progress(int, int) {}
+
+// Status prints each new status text at -vv; progress updates of the same
+// text are not repeated, so the log does not flood.
+func (l *Lines) Status(st scan.Status) {
+	if l.verb < Trace {
 		return
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if st.Text == "" || st.Text == l.status {
+		l.status = st.Text
+		return
+	}
+	l.status = st.Text
+	fmt.Fprintln(l.w, traceLine(Style{}, l.module, st))
+}
+
+func (l *Lines) ModuleEnd(name string, dur time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	fmt.Fprintln(l.w, moduleEndLine(Style{}, name, dur, l.tally))
+}
+
+func (l *Lines) Event(e scan.Event) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.tally.add(e.Level)
+	if e.Level == scan.Debug && l.verb < Verbose {
+		return
+	}
 	fmt.Fprintln(l.w, FormatEvent(Style{}, e))
 }

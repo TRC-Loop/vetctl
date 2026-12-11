@@ -44,6 +44,7 @@ type app struct {
 	noColor    bool
 	quiet      bool
 	verbose    bool
+	vcount     int // how often -v was given
 	json       bool
 	noInput    bool
 
@@ -175,6 +176,7 @@ reports what changed since the last scan. It never changes the system.`,
 			if a.noColor {
 				a.color = string(ui.ColorNever)
 			}
+			a.verbose = a.vcount > 0
 			if a.configPath == "" {
 				a.configPath = os.Getenv("VETCTL_CONFIG")
 			}
@@ -192,7 +194,7 @@ reports what changed since the last scan. It never changes the system.`,
 	pf.StringVar(&a.color, "color", "auto", "color output: auto, always or never")
 	pf.BoolVar(&a.noColor, "no-color", false, "disable color (same as --color=never)")
 	pf.BoolVarP(&a.quiet, "quiet", "q", false, "print only the essentials")
-	pf.BoolVarP(&a.verbose, "verbose", "v", false, "print more detail (wins over --quiet)")
+	pf.CountVarP(&a.vcount, "verbose", "v", "print more detail; -vv prints every command, download and lookup (wins over --quiet)")
 	pf.BoolVar(&a.json, "json", false, "machine readable JSON on stdout, JSON errors on stderr")
 	pf.BoolVar(&a.noInput, "no-input", false, "never prompt; fail when input is missing")
 
@@ -258,6 +260,8 @@ func (a *app) style(w io.Writer) ui.Style {
 
 func (a *app) verbosity() ui.Verbosity {
 	switch {
+	case a.vcount > 1:
+		return ui.Trace
 	case a.verbose:
 		return ui.Verbose
 	case a.quiet:
