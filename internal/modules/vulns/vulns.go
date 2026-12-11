@@ -34,7 +34,8 @@ func (*Module) SupportsTargets() bool { return true }
 
 // Run performs the checks.
 func (*Module) Run(ctx context.Context, env *scan.Env, r *scan.Reporter) error {
-	fc := feeds.Shared(env)
+	fc := feeds.For(env, r)
+	defer fc.ReportTo(nil)
 	p := newPrioritizer(ctx, env, fc, r)
 
 	checkOSPackages(ctx, env, r, fc, p)

@@ -145,23 +145,27 @@ func (c *Client) get(ctx context.Context, name, url string, ttl time.Duration) (
 		}
 		return data, nil
 	}
-	body, hdr, status, err := c.request(ctx, http.MethodGet, url, nil, m)
+	c.status("checking %s", name)
+	start := time.Now()
+	body, hdr, status, err := c.request(ctx, http.MethodGet, url, nil, m, name)
 	if err == nil && status == http.StatusNotModified && data != nil {
 		c.touch(name, m, now)
 		c.markFetched(name)
+		c.info("%s: unchanged since the last download", name)
 		return data, nil
 	}
 	if err == nil && status != http.StatusOK {
 		err = fmt.Errorf("HTTP %d", status)
 	}
 	if err != nil {
-		if data != nil {
+		if data != nil && !errors.Is(err, context.Canceled) {
 			c.warn(fmt.Sprintf("%s: fetch failed (%v), using cache from %s ago", name, err, age(now.Sub(m.Fetched))))
 			return data, nil
 		}
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	c.markFetched(name)
+	c.info("%s: downloaded %s in %s", name, Size(int64(len(body))), time.Since(start).Round(100*time.Millisecond))
 	nm := meta{URL: url, Fetched: now, ETag: hdr.Get("ETag"), LastModified: hdr.Get("Last-Modified")}
 	if werr := c.writeCache(name, body, nm); werr != nil {
 		c.warn(fmt.Sprintf("%s: could not write cache: %v", name, werr))
@@ -169,8 +173,14 @@ func (c *Client) get(ctx context.Context, name, url string, ttl time.Duration) (
 	return body, nil
 }
 
-// request performs one HTTP request with conditional headers from m.
-func (c *Client) request(ctx context.Context, method, url string, body []byte, m *meta) ([]byte, http.Header, int, error) {
+// request performs one HTTP request with conditional headers from m. With a
+// label, download progress is reported as a status.
+func (c *Client) request(ctx context.Context, method, url string, body []byte, m *meta, label string) ([]byte, http.Header, int, error) {
+	b, hdr, code, err := c.do(ctx, method, url, body, m, label)
+	return b, hdr, code, cleanErr(err)
+}
+
+func (c *Client) do(ctx context.Context, method, url string, body []byte, m *meta, label string) ([]byte, http.Header, int, error) {
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -196,7 +206,11 @@ func (c *Client) request(ctx context.Context, method, url string, body []byte, m
 		return nil, nil, 0, err
 	}
 	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, maxFeedSize))
+	var rd2 io.Reader = resp.Body
+	if label != "" {
+		rd2 = &progressReader{r: resp.Body, c: c, label: label, total: resp.ContentLength}
+	}
+	b, err := io.ReadAll(io.LimitReader(rd2, maxFeedSize))
 	if err != nil {
 		return nil, nil, 0, err
 	}

@@ -226,8 +226,13 @@ func checkBlocklist(ctx context.Context, env *scan.Env, r *scan.Reporter, snap *
 	if len(conns) == 0 {
 		return
 	}
-	set, err := feeds.Shared(env).Blocklist(ctx)
+	fc := feeds.For(env, r)
+	defer fc.ReportTo(nil)
+	set, err := fc.Blocklist(ctx)
 	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		r.Warn("IP blocklists unavailable: %v", err)
 		return
 	}

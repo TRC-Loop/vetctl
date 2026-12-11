@@ -24,7 +24,11 @@ const (
 	Verbose
 )
 
-const barTemplate = `{{string . "prefix"}} {{counters . }} {{bar . "[" "#" "#" "." "]"}} {{percent . }} {{etime . }} {{rtime . "ETA %s"}}`
+// The bar leaves room for a status text after it (what is happening now).
+const barTemplate = `{{string . "prefix"}} {{counters . }} {{bar . "[" "#" "#" "." "]"}} {{percent . }} {{etime . }}`
+
+// statusWidth is the room kept for the status text next to the bar.
+const statusWidth = 44
 
 // Live is a scan.Sink that prints the live log and a progress bar to an
 // interactive terminal (stderr). Log lines are printed above the bar.
@@ -40,6 +44,7 @@ type Live struct {
 	width   int
 	// showBar disables the bar (log lines only) when false.
 	showBar bool
+	status  string
 }
 
 // NewLive creates a live sink writing to w (normally stderr).
@@ -58,9 +63,39 @@ func (l *Live) drawBar() {
 	if l.bar == nil || !l.showBar {
 		return
 	}
-	s := l.bar.String()
-	fmt.Fprint(l.w, "\r\x1b[K"+strings.TrimRight(s, " "))
+	s := strings.TrimRight(l.bar.String(), " ")
+	if l.status != "" {
+		room := l.width - 2 - visibleLen(s)
+		if room > 8 {
+			s += "  " + l.style.Dim(truncate(l.status, room))
+		}
+	}
+	fmt.Fprint(l.w, "\r\x1b[K"+s)
 	l.drawn = true
+}
+
+// Status sets the text shown next to the bar.
+func (l *Live) Status(text string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if text == l.status {
+		return
+	}
+	l.status = text
+	l.drawBar()
+}
+
+func visibleLen(s string) int { return len([]rune(s)) }
+
+func truncate(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	if n <= 3 {
+		return string(r[:n])
+	}
+	return string(r[:n-3]) + "..."
 }
 
 // ModuleStart begins a new progress bar for the module.
@@ -73,7 +108,8 @@ func (l *Live) ModuleStart(index, total int, name string) {
 	bar.Set(pb.Static, true)
 	bar.Set(pb.Terminal, true)
 	bar.Set("prefix", fmt.Sprintf("[%d/%d] %-8s", index, total, name))
-	bar.SetWidth(min(l.width-1, 100))
+	bar.SetWidth(max(min(l.width-1-statusWidth, 100), 40))
+	l.status = ""
 	bar.Start()
 	l.bar = bar
 	l.drawBar()
@@ -188,6 +224,7 @@ func NewLines(w io.Writer, verb Verbosity) *Lines { return &Lines{w: w, verb: ve
 
 func (l *Lines) ModuleStart(index, total int, name string) {}
 func (l *Lines) Progress(int, int)                         {}
+func (l *Lines) Status(string)                             {}
 func (l *Lines) ModuleEnd(string, time.Duration)           {}
 
 func (l *Lines) Event(e scan.Event) {

@@ -97,6 +97,9 @@ func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) (code int) {
 	err := root.ExecuteContext(ctx)
 
 	if s := sig.Load(); s != 0 {
+		if s == int32(exitcode.Interrupted) {
+			fmt.Fprintln(stderr, "\nInterrupted.")
+		}
 		return int(s)
 	}
 	if err == nil {

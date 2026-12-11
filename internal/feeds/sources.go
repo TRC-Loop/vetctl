@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -121,6 +122,9 @@ func ParseKEV(data []byte) (map[string]KEVEntry, error) {
 // epssBatch is the number of CVEs per EPSS API request.
 const epssBatch = 100
 
+// epssWorkers is how many EPSS batches are fetched at once.
+const epssWorkers = 4
+
 type epssEntry struct {
 	Score   float64   `json:"score"`
 	Fetched time.Time `json:"fetched"`
@@ -159,28 +163,63 @@ func (c *Client) EPSS(ctx context.Context, cves []string) (map[string]float64, e
 	slices.Sort(missing)
 	changed := false
 	var fetchErr error
+	var batches [][]string
 	for start := 0; start < len(missing); start += epssBatch {
-		batch := missing[start:min(start+epssBatch, len(missing))]
-		u := c.cfg.Feeds.EPSSURL + "?cve=" + url.QueryEscape(strings.Join(batch, ","))
-		body, _, status, err := c.request(ctx, http.MethodGet, u, nil, nil)
-		if err == nil && status != http.StatusOK {
-			err = fmt.Errorf("HTTP %d", status)
+		batches = append(batches, missing[start:min(start+epssBatch, len(missing))])
+	}
+	if len(batches) > 0 {
+		k := c.newCounter(fmt.Sprintf("EPSS: scores for %d CVEs, batch", len(missing)), len(batches))
+		var mu sync.Mutex
+		jobs := make(chan []string)
+		var wg sync.WaitGroup
+		for range min(epssWorkers, len(batches)) {
+			wg.Go(func() {
+				for batch := range jobs {
+					u := c.cfg.Feeds.EPSSURL + "?cve=" + url.QueryEscape(strings.Join(batch, ","))
+					body, _, status, err := c.request(ctx, http.MethodGet, u, nil, nil, "")
+					if err == nil && status != http.StatusOK {
+						err = fmt.Errorf("HTTP %d", status)
+					}
+					var scores map[string]float64
+					if err == nil {
+						scores, err = ParseEPSS(body)
+					}
+					mu.Lock()
+					if err != nil {
+						fetchErr = err
+					} else {
+						for _, cve := range batch {
+							s := scores[cve]
+							out[cve] = s
+							cache[cve] = epssEntry{Score: s, Fetched: now}
+							changed = true
+						}
+					}
+					mu.Unlock()
+					k.add()
+				}
+			})
 		}
-		if err != nil {
-			fetchErr = err
-			break
+	feed:
+		for _, b := range batches {
+			mu.Lock()
+			stop := fetchErr != nil
+			mu.Unlock()
+			if stop {
+				break
+			}
+			select {
+			case jobs <- b:
+			case <-ctx.Done():
+				break feed
+			}
 		}
-		scores, err := ParseEPSS(body)
-		if err != nil {
-			fetchErr = err
-			break
-		}
-		for _, cve := range batch {
-			s := scores[cve]
-			out[cve] = s
-			cache[cve] = epssEntry{Score: s, Fetched: now}
-			changed = true
-		}
+		close(jobs)
+		wg.Wait()
+		c.status("")
+	}
+	if err := ctx.Err(); err != nil {
+		return out, err
 	}
 	if changed {
 		if enc, err := json.Marshal(cache); err == nil {

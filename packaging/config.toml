@@ -65,7 +65,7 @@
 # eol_warn = "90d"                       # warn this long before end of life
 # runtimes = ["python", "nodejs", "php", "go", "ruby", "java"]
 # epss_threshold = 0.1                   # raise priority above this exploit probability
-# ignore_unfixed = false                 # skip vulnerabilities without a fixed version
+# ignore_unfixed = true                  # skip vulnerabilities without a fixed version yet
 # docker = true                          # check images (packages inside with --docker-deep)
 
 [docker]

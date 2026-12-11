@@ -195,6 +195,9 @@ type Event struct {
 type Sink interface {
 	ModuleStart(index, total int, name string)
 	Progress(done, total int)
+	// Status shows what the module is doing right now, such as a download.
+	// It is transient: shown next to the progress bar, never logged.
+	Status(text string)
 	Event(Event)
 	ModuleEnd(name string, dur time.Duration)
 }
@@ -204,6 +207,7 @@ type NopSink struct{}
 
 func (NopSink) ModuleStart(int, int, string)    {}
 func (NopSink) Progress(int, int)               {}
+func (NopSink) Status(string)                   {}
 func (NopSink) Event(Event)                     {}
 func (NopSink) ModuleEnd(string, time.Duration) {}
 
@@ -284,9 +288,15 @@ func (r *Reporter) Debug(format string, args ...any) { r.log(Debug, format, args
 // Warn logs a warning (not recorded as an error).
 func (r *Reporter) Warn(format string, args ...any) { r.log(Warn, format, args...) }
 
-// Error records a non-fatal error: the check could not run.
+// Status shows what the module is doing right now (empty clears it).
+func (r *Reporter) Status(format string, args ...any) {
+	r.sink.Status(fmt.Sprintf(format, args...))
+}
+
+// Error records a non-fatal error: the check could not run. Cancellation
+// (Ctrl-C) is not an error of the check and is reported once by the caller.
 func (r *Reporter) Error(err error) {
-	if err == nil {
+	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
 	r.mu.Lock()
@@ -356,6 +366,7 @@ func (e *Engine) Run(ctx context.Context, env *Env) *report.Report {
 		mstart := time.Now()
 		err := runModule(ctx, m, env, r)
 		dur := time.Since(mstart)
+		sink.Status("")
 		sink.ModuleEnd(m.Name(), dur)
 
 		res := report.Module{Name: m.Name(), DurationMS: dur.Milliseconds()}

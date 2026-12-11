@@ -69,6 +69,10 @@ func checkOSPackages(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *f
 		}
 		pkgs = keep
 	}
+	pkgs, oldKernels := dropInactiveKernels(pkgs, env.Host.Kernel)
+	if oldKernels > 0 {
+		r.Info("skipping %d installed kernel version(s) that are not running (%s is)", oldKernels, env.Host.Kernel)
+	}
 	if len(pkgs) == 0 {
 		r.Info("no installed packages to check")
 		r.Done()
@@ -98,14 +102,22 @@ func checkOSPackages(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *f
 	}
 
 	var vulnerable []*pkgGroup
+	unfixedPkgs := 0
 	for _, g := range groups {
 		g.vulns = dedupe(g.vulns, g.manager)
 		if env.Config.Vulns.IgnoreUnfixed {
+			n := len(g.vulns)
 			g.vulns = slices.DeleteFunc(g.vulns, func(v feeds.Vuln) bool { return v.Fixed == "" })
+			if n > 0 && len(g.vulns) == 0 {
+				unfixedPkgs++
+			}
 		}
 		if len(g.vulns) > 0 {
 			vulnerable = append(vulnerable, g)
 		}
+	}
+	if unfixedPkgs > 0 {
+		r.Info("%d packages only have vulnerabilities without a fix yet; not reported (set vulns.ignore_unfixed = false to see them)", unfixedPkgs)
 	}
 	if len(vulnerable) == 0 {
 		r.Pass("os.packages", fmt.Sprintf("%d installed packages, no known vulnerabilities", len(pkgs)))

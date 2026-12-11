@@ -36,6 +36,7 @@ type Client struct {
 	fetched  map[string]bool // names fetched in this process (mode "always")
 	warnings []string
 	memo     map[string]any
+	prog     Progress
 }
 
 // New creates a client. offline forbids network access (cache only).

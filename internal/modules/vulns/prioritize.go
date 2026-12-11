@@ -43,6 +43,9 @@ func (p *prioritizer) loadKEV() {
 	p.kevLoaded = true
 	kev, err := p.fc.KEV(p.ctx)
 	if err != nil {
+		if p.ctx.Err() != nil {
+			return
+		}
 		p.r.Warn("CISA KEV unavailable, ranking without it: %v", err)
 		return
 	}
@@ -68,7 +71,7 @@ func (p *prioritizer) loadEPSS(groups [][]feeds.Vuln) {
 		return
 	}
 	scores, err := p.fc.EPSS(p.ctx, need)
-	if err != nil {
+	if err != nil && p.ctx.Err() == nil {
 		p.r.Warn("EPSS unavailable, ranking without it: %v", err)
 	}
 	for _, c := range need {

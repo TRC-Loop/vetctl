@@ -383,6 +383,7 @@ func Default() *Config {
 		},
 		Vulns: Vulns{
 			AppDependencies: true,
+			IgnoreUnfixed:   true,
 			EOL:             true,
 			EOLWarn:         D(90 * 24 * time.Hour),
 			Runtimes:        []string{"python", "nodejs", "php", "go", "ruby", "java"},

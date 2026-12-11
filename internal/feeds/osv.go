@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TRC-Loop/vetctl/internal/finding"
@@ -88,16 +89,67 @@ func (c *Client) OSV(ctx context.Context, pkgs []Package) (map[int][]Vuln, error
 	if err != nil {
 		return nil, err
 	}
-	var errs []error
-	failed := 0
+
+	// Load each distinct record once, in parallel. Most come from the cache
+	// after the first scan.
+	uniq := map[string]bool{}
+	var todo []string
+	for _, list := range ids {
+		for _, id := range list {
+			if !uniq[id] {
+				uniq[id] = true
+				todo = append(todo, id)
+			}
+		}
+	}
+	recs := make(map[string]*osvRecord, len(todo))
+	var (
+		mu     sync.Mutex
+		errs   []error
+		failed int
+	)
+	if len(todo) > 0 {
+		k := c.newCounter("OSV: vulnerability details", len(todo))
+		jobs := make(chan string)
+		var wg sync.WaitGroup
+		for range min(osvWorkers, len(todo)) {
+			wg.Go(func() {
+				for id := range jobs {
+					rec, err := c.osvDetail(ctx, id)
+					mu.Lock()
+					if err != nil {
+						failed++
+						if len(errs) < 3 {
+							errs = append(errs, err)
+						}
+					} else {
+						recs[id] = rec
+					}
+					mu.Unlock()
+					k.add()
+				}
+			})
+		}
+	feed:
+		for _, id := range todo {
+			select {
+			case jobs <- id:
+			case <-ctx.Done():
+				break feed
+			}
+		}
+		close(jobs)
+		wg.Wait()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	c.status("")
+
 	for idx, list := range ids {
 		for _, id := range list {
-			rec, err := c.osvDetail(ctx, id)
-			if err != nil {
-				failed++
-				if len(errs) < 3 {
-					errs = append(errs, err)
-				}
+			rec := recs[id]
+			if rec == nil {
 				// Still report the ID so a vulnerability is not silently dropped.
 				out[idx] = append(out[idx], Vuln{ID: id, Severity: finding.Medium})
 				continue
@@ -111,12 +163,16 @@ func (c *Client) OSV(ctx context.Context, pkgs []Package) (map[int][]Vuln, error
 	return out, nil
 }
 
+// osvWorkers is how many vulnerability records are fetched at once.
+const osvWorkers = 16
+
 // osvBatch runs querybatch in chunks, following page tokens. Each chunk's
 // answer is cached by the hash of its request.
 func (c *Client) osvBatch(ctx context.Context, pkgs []Package) (map[int][]string, error) {
 	out := map[int][]string{}
 	for start := 0; start < len(pkgs); start += osvBatchSize {
 		end := min(start+osvBatchSize, len(pkgs))
+		c.status("OSV: looking up packages %d-%d of %d", start+1, end, len(pkgs))
 		queries := make([]osvQuery, 0, end-start)
 		for _, p := range pkgs[start:end] {
 			queries = append(queries, osvQuery{Package: osvPkg{Name: p.Name, Ecosystem: p.Ecosystem}, Version: p.Version})
@@ -169,12 +225,12 @@ func (c *Client) osvBatchChunk(ctx context.Context, queries []osvQuery) ([][]str
 			qs = append(qs, queries[i])
 		}
 		b, _ := json.Marshal(map[string]any{"queries": qs})
-		resp, _, status, err := c.request(ctx, http.MethodPost, strings.TrimRight(c.cfg.Feeds.OSVURL, "/")+"/v1/querybatch", b, nil)
+		resp, _, status, err := c.request(ctx, http.MethodPost, strings.TrimRight(c.cfg.Feeds.OSVURL, "/")+"/v1/querybatch", b, nil, "")
 		if err == nil && status != http.StatusOK {
 			err = fmt.Errorf("HTTP %d: %s", status, strings.TrimSpace(string(resp[:min(len(resp), 200)])))
 		}
 		if err != nil {
-			if cached != nil {
+			if cached != nil && !errors.Is(err, context.Canceled) {
 				var ids [][]string
 				if json.Unmarshal(cached, &ids) == nil && len(ids) == len(queries) {
 					c.warn(fmt.Sprintf("osv: query failed (%v), using cached answer from %s ago", err, age(now.Sub(m.Fetched))))
@@ -233,7 +289,7 @@ func (c *Client) osvDetail(ctx context.Context, id string) (*osvRecord, error) {
 		return nil, fmt.Errorf("osv %s: %w", id, ErrNotCached)
 	}
 	url := strings.TrimRight(c.cfg.Feeds.OSVURL, "/") + "/v1/vulns/" + id
-	body, hdr, status, err := c.request(ctx, http.MethodGet, url, nil, nil)
+	body, hdr, status, err := c.request(ctx, http.MethodGet, url, nil, nil, "")
 	if err == nil && status != http.StatusOK {
 		err = fmt.Errorf("HTTP %d", status)
 	}

@@ -478,7 +478,9 @@ func (st *run) checkApache() int {
 		rs := analyzeApache(in, warn, st.now)
 		if in.Version != "" {
 			if cycles == nil {
-				cycles, _ = feeds.Shared(env).EOL(st.ctx, "apache-http-server")
+				fc := feeds.For(env, r)
+				cycles, _ = fc.EOL(st.ctx, "apache-http-server")
+				fc.ReportTo(nil)
 			}
 			who := "apache"
 			if in.Label != "host" {

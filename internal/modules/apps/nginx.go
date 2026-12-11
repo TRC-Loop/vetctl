@@ -667,7 +667,9 @@ func (st *run) checkNginx() int {
 		rs := analyzeNginx(in, o)
 		if in.Version != "" {
 			if cycles == nil {
-				cycles, _ = feeds.Shared(env).EOL(st.ctx, "nginx")
+				fc := feeds.For(env, r)
+				cycles, _ = fc.EOL(st.ctx, "nginx")
+				fc.ReportTo(nil)
 			}
 			who := "nginx"
 			if in.Label != "host" {
