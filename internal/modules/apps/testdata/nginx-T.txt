@@ -1,0 +1,54 @@
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+# configuration file /etc/nginx/nginx.conf:
+# SPDX-FileCopyrightText: 2026 Arne K.
+# SPDX-License-Identifier: EUPL-1.2
+user www-data;
+worker_processes auto;
+events { worker_connections 768; }
+http {
+    include mime.types;
+    ssl_protocols TLSv1 TLSv1.1 TLSv1.2;
+    ssl_ciphers "HIGH:!aNULL:RC4-SHA";
+    include /etc/nginx/sites-enabled/*;
+}
+
+# configuration file /etc/nginx/mime.types:
+types {
+    text/html html htm;
+}
+
+# configuration file /etc/nginx/sites-enabled/default:
+server {
+    listen 80;
+    server_name example.com www.example.com;
+    location / {
+        root /var/www/html;
+        autoindex on;
+    }
+    location = /nginx_status {
+        stub_status;
+    }
+    location /api {
+        proxy_pass http://203.0.113.10:8080;
+    }
+}
+
+# configuration file /etc/nginx/sites-enabled/secure:
+server {
+    listen 443 ssl;
+    server_name secure.example.com;
+    server_tokens off;
+    ssl_certificate /etc/ssl/secure.pem;
+    add_header X-Content-Type-Options "nosniff" always;
+    location /lua {
+        content_by_lua_block {
+            ngx.say("hello { world }")
+        }
+    }
+    location = /status {
+        stub_status;
+        allow 127.0.0.1;
+        deny all;
+    }
+}
