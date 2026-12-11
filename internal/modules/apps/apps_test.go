@@ -163,12 +163,12 @@ func TestNPM(t *testing.T) {
 		got[x.Subject] = x
 	}
 	want := map[string]finding.Severity{
-		"npm:npm:admin_public":                                    finding.High,
-		"npm:npm:outdated":                                        finding.Medium,
-		"npm:npm:portainer.example.com:force_ssl":                 finding.Medium,
-		"npm:npm:portainer.example.com:hsts":                      finding.Low,
-		"npm:npm:portainer.example.com:block_exploits":            finding.Low,
-		"npm:npm:portainer.example.com:access_list":               finding.Medium,
+		"npm:npm:admin_public":                                   finding.High,
+		"npm:npm:outdated":                                       finding.Medium,
+		"npm:npm:portainer.example.com:force_ssl":                finding.Medium,
+		"npm:npm:portainer.example.com:hsts":                     finding.Low,
+		"npm:npm:portainer.example.com:block_exploits":           finding.Low,
+		"npm:npm:portainer.example.com:access_list":              finding.Medium,
 		"npm:npm:cert:/etc/letsencrypt/live/npm-2/fullchain.pem": finding.High,
 	}
 	for s, sev := range want {
@@ -278,8 +278,8 @@ func TestDockerDaemon(t *testing.T) {
 	}
 
 	f = dockerFacts{
-		DaemonJSON: []byte(`{"userns-remap":"default","live-restore":true,"no-new-privileges":true,"icc":false,"log-opts":{"max-size":"10m"}}`),
-		UnitLines:  []string{"/usr/bin/dockerd -H fd:// -H tcp://127.0.0.1:2376 --tlsverify"},
+		DaemonJSON:  []byte(`{"userns-remap":"default","live-restore":true,"no-new-privileges":true,"icc":false,"log-opts":{"max-size":"10m"}}`),
+		UnitLines:   []string{"/usr/bin/dockerd -H fd:// -H tcp://127.0.0.1:2376 --tlsverify"},
 		SocketFound: true, SocketMode: 0o660,
 	}
 	if fs := analyzeDaemon(f).findings(); len(fs) != 0 {

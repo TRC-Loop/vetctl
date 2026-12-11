@@ -158,6 +158,6 @@ vetctl runs as root on other people's servers, so a few extra rules apply:
   // SPDX-FileCopyrightText: 2026 Your Name
   // SPDX-License-Identifier: EUPL-1.2
   ```
-  Documentation in `docs/` is CC BY-NC 4.0 and uses `SPDX-License-Identifier: CC-BY-NC-4.0`.
+  Documentation in `docs/` is CC BY-NC 4.0 and uses the CC-BY-NC-4.0 identifier.
 - **Brand.** The vetctl name and logo are not open source (see [LicenseRef-vetctl-Brand](LICENSES/LicenseRef-vetctl-Brand.txt)). Forks must use their own.
 - **Configurable.** Thresholds, allow lists and anything a reasonable admin might disagree with belong in the config, with a sensible default.

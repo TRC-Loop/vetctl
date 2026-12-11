@@ -23,7 +23,7 @@ Issues, ideas and pull requests are welcome on
   text.
 - vetctl never changes the system on its own. Checks only read.
 
-Pages in `docs/` use `SPDX-License-Identifier: CC-BY-NC-4.0` instead.
+Pages in `docs/` use the CC-BY-NC-4.0 identifier instead.
 
 ## Development
 

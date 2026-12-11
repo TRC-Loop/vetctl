@@ -119,9 +119,9 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 	if t := strings.ToLower(tokens); t != "prod" && t != "productonly" {
 		rs.find(finding.Finding{
 			Check: "apache.server_tokens", Subject: subj("server_tokens"), Severity: finding.Medium,
-			Title:  who + ": ServerTokens " + tokens + " (version disclosed)",
-			Detail: "Apache sends its version, OS and module versions in the Server header, which helps attackers pick exploits.",
-			Fix:    &finding.Fix{Diff: "- ServerTokens " + tokens + "\n+ ServerTokens Prod", Commands: []string{reload}},
+			Title:      who + ": ServerTokens " + tokens + " (version disclosed)",
+			Detail:     "Apache sends its version, OS and module versions in the Server header, which helps attackers pick exploits.",
+			Fix:        &finding.Fix{Diff: "- ServerTokens " + tokens + "\n+ ServerTokens Prod", Commands: []string{reload}},
 			References: []string{apacheDocs + "core.html#servertokens"},
 		})
 	} else {
@@ -143,9 +143,9 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 	if !strings.EqualFold(trace, "off") {
 		rs.find(finding.Finding{
 			Check: "apache.trace", Subject: subj("trace"), Severity: finding.Medium,
-			Title:  who + ": TRACE method enabled",
-			Detail: "HTTP TRACE echoes requests back and has been used in cross-site tracing attacks. It is on by default.",
-			Fix:    &finding.Fix{Diff: "+ TraceEnable Off", Commands: []string{reload}},
+			Title:      who + ": TRACE method enabled",
+			Detail:     "HTTP TRACE echoes requests back and has been used in cross-site tracing attacks. It is on by default.",
+			Fix:        &finding.Fix{Diff: "+ TraceEnable Off", Commands: []string{reload}},
 			References: []string{apacheDocs + "core.html#traceenable"},
 		})
 	} else {
@@ -181,9 +181,9 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 	if len(indexes) > 0 {
 		rs.find(finding.Finding{
 			Check: "apache.indexes", Subject: subj("indexes"), Severity: finding.Medium,
-			Title:  who + ": directory listing enabled (Options Indexes)",
-			Detail: "Directory listings expose file names such as backups and config files. At: " + truncList(indexes, 6),
-			Fix:    &finding.Fix{Diff: "- Options Indexes FollowSymLinks\n+ Options -Indexes +FollowSymLinks", Commands: []string{reload}},
+			Title:      who + ": directory listing enabled (Options Indexes)",
+			Detail:     "Directory listings expose file names such as backups and config files. At: " + truncList(indexes, 6),
+			Fix:        &finding.Fix{Diff: "- Options Indexes FollowSymLinks\n+ Options -Indexes +FollowSymLinks", Commands: []string{reload}},
 			References: []string{apacheDocs + "core.html#options"},
 		})
 	} else {
@@ -231,9 +231,9 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 	if len(exposed) > 0 {
 		rs.find(finding.Finding{
 			Check: "apache.status", Subject: subj("status"), Severity: finding.Medium,
-			Title:  who + ": " + exposed[0][:strings.Index(exposed[0], " ")] + " reachable without access control",
-			Detail: "Status pages reveal client IPs, requested URLs and server internals. Found: " + truncList(exposed, 4),
-			Fix:    &finding.Fix{Diff: "  <Location /server-status>\n      SetHandler server-status\n+     Require local\n  </Location>", Commands: []string{reload}},
+			Title:      who + ": " + exposed[0][:strings.Index(exposed[0], " ")] + " reachable without access control",
+			Detail:     "Status pages reveal client IPs, requested URLs and server internals. Found: " + truncList(exposed, 4),
+			Fix:        &finding.Fix{Diff: "  <Location /server-status>\n      SetHandler server-status\n+     Require local\n  </Location>", Commands: []string{reload}},
 			References: []string{apacheDocs + "mod_status.html"},
 		})
 	}
@@ -351,9 +351,9 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 		}
 		rs.find(finding.Finding{
 			Check: "apache.certificate", Subject: subj("cert:" + p), Severity: sev,
-			Title:  fmt.Sprintf("%s: certificate %s %s", who, path.Base(path.Dir(p))+"/"+path.Base(p), msg),
-			Detail: fmt.Sprintf("Certificate %s used by %s %s.", p, certs[p], msg),
-			Fix:    &finding.Fix{Note: "Renew the certificate and reload Apache. For Let's Encrypt:", Commands: []string{"certbot renew", reload}},
+			Title:    fmt.Sprintf("%s: certificate %s %s", who, path.Base(path.Dir(p))+"/"+path.Base(p), msg),
+			Detail:   fmt.Sprintf("Certificate %s used by %s %s.", p, certs[p], msg),
+			Fix:      &finding.Fix{Note: "Renew the certificate and reload Apache. For Let's Encrypt:", Commands: []string{"certbot renew", reload}},
 			Evidence: map[string]any{"not_after": cert.NotAfter.Format(time.RFC3339), "issuer": cert.Issuer.CommonName},
 		})
 	}
@@ -400,7 +400,7 @@ func parseApacheModules(out string) map[string]bool {
 // hostSource reads host files through sysx.FS.
 type hostSource struct{ st *run }
 
-func (h hostSource) Read(p string) ([]byte, error)          { return h.st.env.FS.ReadFile(p) }
+func (h hostSource) Read(p string) ([]byte, error)         { return h.st.env.FS.ReadFile(p) }
 func (h hostSource) Glob(pattern string) ([]string, error) { return h.st.env.FS.Glob(pattern) }
 
 // apacheImage reports whether a container image runs Apache httpd.

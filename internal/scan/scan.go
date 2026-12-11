@@ -202,9 +202,9 @@ type Sink interface {
 // NopSink discards everything.
 type NopSink struct{}
 
-func (NopSink) ModuleStart(int, int, string)     {}
-func (NopSink) Progress(int, int)                {}
-func (NopSink) Event(Event)                      {}
+func (NopSink) ModuleStart(int, int, string)    {}
+func (NopSink) Progress(int, int)               {}
+func (NopSink) Event(Event)                     {}
 func (NopSink) ModuleEnd(string, time.Duration) {}
 
 // Reporter collects results for one module.

@@ -252,12 +252,12 @@ func (c *Client) InspectImage(ctx context.Context, ref string) (*ImageJSON, erro
 
 // Info is GET /info (fields vetctl uses).
 type Info struct {
-	ServerVersion     string   `json:"ServerVersion"`
-	SecurityOptions   []string `json:"SecurityOptions"`
-	LiveRestoreEnabled bool    `json:"LiveRestoreEnabled"`
-	DockerRootDir     string   `json:"DockerRootDir"`
-	Driver            string   `json:"Driver"`
-	Swarm             struct {
+	ServerVersion      string   `json:"ServerVersion"`
+	SecurityOptions    []string `json:"SecurityOptions"`
+	LiveRestoreEnabled bool     `json:"LiveRestoreEnabled"`
+	DockerRootDir      string   `json:"DockerRootDir"`
+	Driver             string   `json:"Driver"`
+	Swarm              struct {
 		LocalNodeState string `json:"LocalNodeState"`
 	} `json:"Swarm"`
 }
@@ -274,7 +274,9 @@ func (c *Client) Info(ctx context.Context) (*Info, error) {
 // Exec runs a command in a running container and returns stdout, stderr
 // and the exit code. It never allocates a TTY or sends stdin.
 func (c *Client) Exec(ctx context.Context, id string, cmd ...string) (stdout, stderr []byte, exit int, err error) {
-	var created struct{ ID string `json:"Id"` }
+	var created struct {
+		ID string `json:"Id"`
+	}
 	resp, err := c.do(ctx, http.MethodPost, "/containers/"+url.PathEscape(id)+"/exec", nil, map[string]any{
 		"AttachStdout": true, "AttachStderr": true, "Tty": false, "Cmd": cmd,
 	})

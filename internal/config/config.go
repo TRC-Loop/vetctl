@@ -220,13 +220,13 @@ type Trust struct {
 
 // Behaviour configures the suspicious behaviour module.
 type Behaviour struct {
-	Canaries         bool     `toml:"canaries"`
-	CanaryPaths      []string `toml:"canary_paths"`
-	MinerCPUPercent  float64  `toml:"miner_cpu_percent"`
-	CPUSample        Duration `toml:"cpu_sample"`
-	MinerPorts       []int    `toml:"miner_ports"`
-	SuspiciousDirs   []string `toml:"suspicious_dirs"`
-	BlocklistOutbound bool    `toml:"blocklist_outbound"`
+	Canaries          bool     `toml:"canaries"`
+	CanaryPaths       []string `toml:"canary_paths"`
+	MinerCPUPercent   float64  `toml:"miner_cpu_percent"`
+	CPUSample         Duration `toml:"cpu_sample"`
+	MinerPorts        []int    `toml:"miner_ports"`
+	SuspiciousDirs    []string `toml:"suspicious_dirs"`
+	BlocklistOutbound bool     `toml:"blocklist_outbound"`
 }
 
 // Disk configures disk and storage health checks.
@@ -253,11 +253,11 @@ type Backup struct {
 
 // BackupRepo is one restic or borg repository.
 type BackupRepo struct {
-	Name           string            `toml:"name"`
-	Repository     string            `toml:"repository"`
-	PasswordFile   string            `toml:"password_file"`
-	Env            map[string]string `toml:"env"`
-	MaxAge         Duration          `toml:"max_age"`
+	Name         string            `toml:"name"`
+	Repository   string            `toml:"repository"`
+	PasswordFile string            `toml:"password_file"`
+	Env          map[string]string `toml:"env"`
+	MaxAge       Duration          `toml:"max_age"`
 }
 
 // Notify configures notifications.
@@ -315,7 +315,7 @@ type Prometheus struct {
 
 // Versions configures `vetctl versions`.
 type Versions struct {
-	IndexMode string `toml:"index_mode"` // flag, own, system
+	IndexMode  string   `toml:"index_mode"` // flag, own, system
 	StaleAfter Duration `toml:"stale_after"`
 }
 

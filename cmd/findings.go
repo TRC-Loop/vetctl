@@ -103,7 +103,7 @@ of at least 3 characters is enough.`,
 		Example: `  vetctl show a3f9c1
   vetctl show a3f               # unique prefix
   vetctl show a3f9c1 --json`,
-		Args: cobra.ExactArgs(1),
+		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeIDs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			rep, _, err := a.latest()

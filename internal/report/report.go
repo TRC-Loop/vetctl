@@ -25,24 +25,24 @@ const IDFormat = "2006-01-02T15-04-05"
 
 // Report is one scan.
 type Report struct {
-	Schema     int                        `json:"schema"`
-	ID         string                     `json:"id"`
-	Version    string                     `json:"vetctl_version"`
-	Host       host.Info                  `json:"host"`
-	StartedAt  time.Time                  `json:"started_at"`
-	FinishedAt time.Time                  `json:"finished_at"`
-	DurationMS int64                      `json:"duration_ms"`
-	Options    Options                    `json:"options"`
+	Schema     int       `json:"schema"`
+	ID         string    `json:"id"`
+	Version    string    `json:"vetctl_version"`
+	Host       host.Info `json:"host"`
+	StartedAt  time.Time `json:"started_at"`
+	FinishedAt time.Time `json:"finished_at"`
+	DurationMS int64     `json:"duration_ms"`
+	Options    Options   `json:"options"`
 	// Partial is true for scans limited to some modules or software. Partial
 	// scans are kept in history but never used as the baseline for the next scan.
-	Partial bool `json:"partial"`
-	Modules    []Module                   `json:"modules"`
-	Findings   []finding.Finding          `json:"findings"`
-	Passed     []finding.Check            `json:"passed"`
-	Summary    Summary                    `json:"summary"`
-	Changes    Changes                    `json:"changes"`
-	Errors     []Error                    `json:"errors"`
-	State      map[string]json.RawMessage `json:"state,omitempty"`
+	Partial  bool                       `json:"partial"`
+	Modules  []Module                   `json:"modules"`
+	Findings []finding.Finding          `json:"findings"`
+	Passed   []finding.Check            `json:"passed"`
+	Summary  Summary                    `json:"summary"`
+	Changes  Changes                    `json:"changes"`
+	Errors   []Error                    `json:"errors"`
+	State    map[string]json.RawMessage `json:"state,omitempty"`
 }
 
 // Options records the flags a scan ran with.

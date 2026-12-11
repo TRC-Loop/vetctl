@@ -9,6 +9,12 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2007, 2016 European Union"
 SPDX-License-Identifier = "EUPL-1.2"
 
+[[annotations]]
+path = ["go.sum"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Arne K."
+SPDX-License-Identifier = "EUPL-1.2"
+
 # Brand assets are not open source: all rights reserved, see
 # LICENSES/LicenseRef-vetctl-Brand.txt. The lettering is Azeret Mono (SIL
 # Open Font License 1.1) converted to paths.

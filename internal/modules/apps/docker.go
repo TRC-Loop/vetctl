@@ -130,9 +130,9 @@ func analyzeDaemon(f dockerFacts) results {
 		if f.SocketMode.Perm()&0o002 != 0 {
 			rs.find(finding.Finding{
 				Check: "docker.socket_perms", Subject: "docker:daemon:socket_perms", Severity: finding.Critical,
-				Title:  fmt.Sprintf("docker: %s is world-writable (%04o)", f.Socket, f.SocketMode.Perm()),
-				Detail: "Every local user can control Docker and therefore become root.",
-				Fix:    &finding.Fix{Commands: []string{"chmod 660 " + f.Socket, "systemctl restart docker.socket"}},
+				Title:      fmt.Sprintf("docker: %s is world-writable (%04o)", f.Socket, f.SocketMode.Perm()),
+				Detail:     "Every local user can control Docker and therefore become root.",
+				Fix:        &finding.Fix{Commands: []string{"chmod 660 " + f.Socket, "systemctl restart docker.socket"}},
 				References: []string{"https://docs.docker.com/engine/security/#docker-daemon-attack-surface"},
 			})
 		} else {
@@ -244,9 +244,9 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 	if c.HostConfig.Privileged && !allowed(cfg.AllowPrivileged) {
 		rs.find(finding.Finding{
 			Check: "docker.privileged", Subject: subj("privileged"), Severity: finding.Critical,
-			Title:  "docker: container " + name + " runs privileged",
-			Detail: "A privileged container has all capabilities and access to host devices. Escaping to the host is trivial.",
-			Fix:    compose("  services:\n    " + name + ":\n-     privileged: true\n+     cap_add: [ ONLY_WHAT_IS_NEEDED ]"),
+			Title:      "docker: container " + name + " runs privileged",
+			Detail:     "A privileged container has all capabilities and access to host devices. Escaping to the host is trivial.",
+			Fix:        compose("  services:\n    " + name + ":\n-     privileged: true\n+     cap_add: [ ONLY_WHAT_IS_NEEDED ]"),
 			References: []string{"https://docs.docker.com/engine/containers/run/#runtime-privilege-and-linux-capabilities"},
 			Evidence:   map[string]any{"image": ref},
 		})
@@ -266,9 +266,9 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 	if len(badCaps) > 0 && !c.HostConfig.Privileged && !allowed(cfg.AllowPrivileged) {
 		rs.find(finding.Finding{
 			Check: "docker.capabilities", Subject: subj("capabilities"), Severity: capSev,
-			Title:  "docker: container " + name + " has dangerous capabilities: " + strings.Join(badCaps, ", "),
-			Detail: "These capabilities allow container escapes or control over the host network or kernel.",
-			Fix:    compose("  cap_add:\n-   - " + strings.Join(badCaps, "\n-   - ")),
+			Title:    "docker: container " + name + " has dangerous capabilities: " + strings.Join(badCaps, ", "),
+			Detail:   "These capabilities allow container escapes or control over the host network or kernel.",
+			Fix:      compose("  cap_add:\n-   - " + strings.Join(badCaps, "\n-   - ")),
 			Evidence: map[string]any{"cap_add": c.HostConfig.CapAdd},
 		})
 	}
@@ -313,7 +313,7 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 				Detail: "Access to " + m.Source + " is root on the host, even when mounted read-only. " +
 					"Tools like Portainer, Traefik or Watchtower need it; put a filtering proxy such as docker-socket-proxy in front, " +
 					"or allow this container with apps.docker.allow_socket_mount.",
-				Fix: compose("  volumes:\n-   - " + m.Source + ":" + m.Destination + "\n+ environment:\n+   - DOCKER_HOST=tcp://docker-socket-proxy:2375"),
+				Fix:        compose("  volumes:\n-   - " + m.Source + ":" + m.Destination + "\n+ environment:\n+   - DOCKER_HOST=tcp://docker-socket-proxy:2375"),
 				References: []string{"https://github.com/Tecnativa/docker-socket-proxy"},
 			})
 			continue
@@ -384,9 +384,9 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 		if age > 180*24*time.Hour {
 			rs.find(finding.Finding{
 				Check: "docker.image_age", Subject: subj("image_age"), Severity: finding.Medium,
-				Title:  fmt.Sprintf("docker: image of %s is %d days old (%s)", name, int(age.Hours()/24), ref),
-				Detail: "Old images usually contain known vulnerabilities in their OS packages and libraries.",
-				Fix:    &finding.Fix{Commands: []string{"docker compose pull " + name, "docker compose up -d " + name}},
+				Title:    fmt.Sprintf("docker: image of %s is %d days old (%s)", name, int(age.Hours()/24), ref),
+				Detail:   "Old images usually contain known vulnerabilities in their OS packages and libraries.",
+				Fix:      &finding.Fix{Commands: []string{"docker compose pull " + name, "docker compose up -d " + name}},
 				Evidence: map[string]any{"created": created.Format("2006-01-02")},
 			})
 		} else {

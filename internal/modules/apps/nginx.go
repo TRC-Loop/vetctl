@@ -317,9 +317,9 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 	if len(weakProto) > 0 {
 		rs.find(finding.Finding{
 			Check: "nginx.ssl_protocols", Subject: subj("ssl_protocols"), Severity: finding.High,
-			Title:  who + ": legacy TLS protocols enabled",
-			Detail: "TLS 1.0, TLS 1.1 and SSL are deprecated (RFC 8996) and have known weaknesses. Affected: " + truncList(weakProto, 6),
-			Fix:    &finding.Fix{Diff: "- ssl_protocols TLSv1 TLSv1.1 TLSv1.2;\n+ ssl_protocols TLSv1.2 TLSv1.3;", Commands: []string{"nginx -t && systemctl reload nginx"}},
+			Title:      who + ": legacy TLS protocols enabled",
+			Detail:     "TLS 1.0, TLS 1.1 and SSL are deprecated (RFC 8996) and have known weaknesses. Affected: " + truncList(weakProto, 6),
+			Fix:        &finding.Fix{Diff: "- ssl_protocols TLSv1 TLSv1.1 TLSv1.2;\n+ ssl_protocols TLSv1.2 TLSv1.3;", Commands: []string{"nginx -t && systemctl reload nginx"}},
 			References: []string{"https://ssl-config.mozilla.org/#server=nginx", "https://www.rfc-editor.org/rfc/rfc8996"},
 		})
 	} else if len(unsetProto) > 0 {
@@ -449,7 +449,7 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 			Check: "nginx.default_server", Subject: subj("default_server"), Severity: finding.Low,
 			Title:  who + ": no catch-all default server on port " + strings.Join(noDefault, ", "),
 			Detail: "Requests with an unknown Host header (scanners, IP address access) are answered by the first server block, which exposes that site to anyone.",
-			Fix: &finding.Fix{Diff: "+ server {\n+     listen 80 default_server;\n+     listen 443 ssl default_server;\n+     ssl_reject_handshake on;\n+     return 444;\n+ }"},
+			Fix:    &finding.Fix{Diff: "+ server {\n+     listen 80 default_server;\n+     listen 443 ssl default_server;\n+     ssl_reject_handshake on;\n+     return 444;\n+ }"},
 		})
 	}
 
