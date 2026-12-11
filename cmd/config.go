@@ -24,8 +24,8 @@ func newConfigCmd(a *app) *cobra.Command {
 		Use:   "config",
 		Short: "Create or check the config file",
 		Long: `vetctl runs without a config file. "vetctl config init" writes one with
-every option commented out, its default value and an explanation, so you
-only uncomment what you want to change.`,
+every option set to its default value and explained, so you only change
+what you need.`,
 		Example: `  sudo vetctl config init
   vetctl config init --print > my-config.toml
   vetctl config check`,
@@ -39,7 +39,7 @@ only uncomment what you want to change.`,
 	return c
 }
 
-// exampleConfig is the commented example without its SPDX header.
+// exampleConfig is the example config without its SPDX header.
 func exampleConfig() []byte {
 	b := packaging.ExampleConfig
 	for bytes.HasPrefix(b, []byte("# SPDX-")) {
@@ -56,9 +56,11 @@ func newConfigInitCmd(a *app) *cobra.Command {
 	var overwrite, print bool
 	c := &cobra.Command{
 		Use:   "init",
-		Short: "Write a commented config file",
+		Short: "Write a config file with every option explained",
 		Long: `Write the config file (default ` + config.DefaultPath + `, or the path from
---config) with every option commented out. An existing file is left alone
+--config) with every option set to its default and explained. Optional
+blocks (notification channels, backups) are commented out. An existing file
+is left alone
 unless --overwrite is given.`,
 		Example: `  sudo vetctl config init
   sudo vetctl config init --overwrite
@@ -84,7 +86,7 @@ unless --overwrite is given.`,
 			}
 			if !a.quiet {
 				fmt.Fprintf(a.stdout, "wrote %s\n", path)
-				fmt.Fprintln(a.stderr, a.style(a.stderr).Dim("Every option is commented out with its default. Uncomment what you want to change,\nthen run: vetctl config check"))
+				fmt.Fprintln(a.stderr, a.style(a.stderr).Dim("Every option is set to its default and explained. Change what you need,\nthen run: vetctl config check"))
 			}
 			return nil
 		},

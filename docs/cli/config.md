@@ -14,8 +14,8 @@ vetctl config
 ```
 
 vetctl runs without a config file. "vetctl config init" writes one with
-every option commented out, its default value and an explanation, so you
-only uncomment what you want to change.
+every option set to its default value and explained, so you only change
+what you need.
 
 ## Examples
 
@@ -42,14 +42,16 @@ vetctl config check -c ./test.toml
 
 ## vetctl config init
 
-Write a commented config file.
+Write a config file with every option explained.
 
 ```text
 vetctl config init [flags]
 ```
 
 Write the config file (default /etc/vetctl/config.toml, or the path from
---config) with every option commented out. An existing file is left alone
+--config) with every option set to its default and explained. Optional
+blocks (notification channels, backups) are commented out. An existing file
+is left alone
 unless --overwrite is given.
 
 ### Examples

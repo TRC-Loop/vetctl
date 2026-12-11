@@ -4,6 +4,7 @@
 package versions
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,5 +40,31 @@ func TestExampleConfig(t *testing.T) {
 	def := config.Default()
 	if cfg.General.KeepScans != def.General.KeepScans || cfg.Feeds.TTL != def.Feeds.TTL || len(cfg.Filesystem.Paths) != len(def.Filesystem.Paths) {
 		t.Errorf("example defaults differ from config.Default()")
+	}
+}
+
+// TestExampleConfigIsDefault checks that the example as shipped, with its
+// optional blocks still commented out, sets exactly the built-in defaults.
+func TestExampleConfigIsDefault(t *testing.T) {
+	cfg, err := config.Load("../../packaging/config.toml", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Path = ""
+	def := config.Default()
+	// An empty list in the file and a nil default mean the same.
+	norm := func(v any) string {
+		b, _ := json.MarshalIndent(v, "", " ")
+		return strings.ReplaceAll(string(b), "[]", "null")
+	}
+	got, want := norm(cfg), norm(def)
+	if got != want {
+		gl, wl := strings.Split(got, "\n"), strings.Split(want, "\n")
+		for i := range min(len(gl), len(wl)) {
+			if gl[i] != wl[i] {
+				t.Fatalf("example differs from config.Default() at line %d:\n got %s\nwant %s", i+1, gl[i], wl[i])
+			}
+		}
+		t.Fatal("example differs from config.Default()")
 	}
 }

@@ -317,10 +317,12 @@ ok "Prepared /etc/vetctl, /var/lib/vetctl and /var/cache/vetctl"
 
 if [ -f /etc/vetctl/config.toml ]; then
 	ok "Kept your config ${D}(/etc/vetctl/config.toml)${R}"
+elif ! confirm "  Create a config file with every option and an explanation? (vetctl also runs without one)"; then
+	info "No config file; vetctl uses its defaults. Create one later with: sudo vetctl config init"
 elif "$BIN_DIR/vetctl" config init -q >/dev/null 2>&1; then
-	ok "Wrote a commented config ${D}(/etc/vetctl/config.toml)${R}"
+	ok "Wrote the config ${D}(/etc/vetctl/config.toml)${R}"
 else
-	info "No config file written; vetctl uses its defaults (create one with: vetctl config init)"
+	info "Could not write a config file; vetctl uses its defaults (create one with: sudo vetctl config init)"
 fi
 
 # -------------------------------------------------------------- schedule ---

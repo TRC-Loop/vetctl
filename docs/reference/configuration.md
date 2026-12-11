@@ -11,8 +11,9 @@ vetctl reads `/etc/vetctl/config.toml`. The file is optional: without it every
 option has the default shown below. Use `-c FILE` or the `VETCTL_CONFIG`
 environment variable for another path.
 
-Create it with every option commented out, then uncomment what you want to
-change:
+Create it with every option set to its default and explained, then change
+what you need (optional blocks such as notification channels are commented
+out until you fill them in):
 
 ```sh
 sudo vetctl config init     # write /etc/vetctl/config.toml
@@ -30,9 +31,11 @@ Secrets such as notification passwords can be given as `env:NAME` or
 ```toml
 # vetctl configuration: /etc/vetctl/config.toml
 #
-# Every option is listed with its default value, commented out. vetctl runs
-# fine without this file: uncomment (remove the leading "# ") only what you
-# want to change. Unknown keys are an error, so a typo never goes unnoticed.
+# Every option is listed with its default value. Change what you need. vetctl
+# also runs without this file, and a deleted line falls back to its default.
+# Optional blocks (registries, disks, backups, notification channels) are
+# commented out: remove the "# " from all lines of a block to use it.
+# Unknown keys are an error, so a typo never goes unnoticed.
 #
 # Value types:
 #   duration   a string with s, m, h, d (days) or w (weeks): "90s", "12h", "90d"
@@ -51,25 +54,25 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [general]
 # Directory for scan reports, one JSON file per scan. vetctl status, diff and
 # history read from here.
-# report_dir = "/var/lib/vetctl/scans"
+report_dir = "/var/lib/vetctl/scans"
 
 # Directory for state that must survive between scans: accepted risks and
 # the known-IP list of the logins module.
-# state_dir = "/var/lib/vetctl"
+state_dir = "/var/lib/vetctl"
 
 # Directory for downloaded data: vulnerability feeds, GeoIP databases and
 # registry digests. Safe to delete; it is downloaded again when needed.
-# cache_dir = "/var/cache/vetctl"
+cache_dir = "/var/cache/vetctl"
 
 # How many scan reports to keep (at least 1). A daily scan keeps a year with
 # 365. Each report is usually 50 to 500 KB.
-# keep_scans = 365
+keep_scans = 365
 
 # Scans run as root to read everything, then drop to this user to write
 # reports and send notifications. Set "" or "root" to stay root throughout
 # (simpler, but a bug in report writing or a notification client then runs
 # with full privileges).
-# user = "vetctl"
+user = "vetctl"
 
 # Only run these modules. Empty means all. Module names:
 #   activity  processes, crypto miners, outbound connections to blocklists
@@ -82,22 +85,22 @@ Secrets such as notification passwords can be given as `env:NAME` or
 #   surface   open ports, Docker firewall bypass, TLS certificates
 #   trust     package integrity, untrusted repositories, unowned binaries
 #   vulns     vulnerable packages, app dependencies, end of life
-# modules = []
+modules = []
 
 # Skip these modules (same names as above). Handy when one does not apply,
 # e.g. ["disk"] on a VPS without real disks.
-# disable_modules = []
+disable_modules = []
 
 # What the exit code of "vetctl scan" means, for scripts and monitoring:
 #   severity  0 nothing, 1 low or medium, 2 high, 3 critical (most useful
 #             for monitoring, but a script must treat 1 to 3 as "ran fine")
 #   findings  0 nothing found, 1 anything found
 #   errors    0 unless the scan itself failed (findings never fail the job)
-# exit_codes = "severity"
+exit_codes = "severity"
 
 # Time limit for each external command (apt, docker, smartctl, ...). Raise
 # it on slow machines; lower it to make a hung command fail sooner.
-# command_timeout = "2m"
+command_timeout = "2m"
 
 
 # ---------------------------------------------------------------------------
@@ -111,34 +114,34 @@ Secrets such as notification passwords can be given as `env:NAME` or
 #   always    refresh on every scan (freshest, most traffic and slowest)
 #   schedule  never during a scan, only with "vetctl feeds update", e.g. from
 #             your own timer (predictable traffic; scans can use old data)
-# mode = "cached"
+mode = "cached"
 
 # How old the cache may get in "cached" mode. Shorter catches new CVEs
 # sooner, longer saves bandwidth.
-# ttl = "12h"
+ttl = "12h"
 
 # Never use the network. Scans use whatever is cached and say how old it is.
 # For air-gapped hosts: fill the cache elsewhere and copy cache_dir over.
-# offline = false
+offline = false
 
 # Time limit for each download.
-# timeout = "60s"
+timeout = "60s"
 
 # Data source URLs. Change them only to use a mirror or a proxy.
-# osv_url = "https://api.osv.dev"
-# kev_url = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
-# epss_url = "https://api.first.org/data/v1/epss"
-# eol_url = "https://endoflife.date/api"
-# arch_url = "https://security.archlinux.org/issues/all.json"
+osv_url = "https://api.osv.dev"
+kev_url = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+epss_url = "https://api.first.org/data/v1/epss"
+eol_url = "https://endoflife.date/api"
+arch_url = "https://security.archlinux.org/issues/all.json"
 
 # IP blocklists for outbound connections (activity module). Plain text, one
 # IP or CIDR per line, or Spamhaus JSON. More lists catch more, but each one
 # adds a download and the risk of false alarms.
-# blocklists = [
-#   "https://www.spamhaus.org/drop/drop_v4.json",
-#   "https://feodotracker.abuse.ch/downloads/ipblocklist.txt",
-#   "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset",
-# ]
+blocklists = [
+  "https://www.spamhaus.org/drop/drop_v4.json",
+  "https://feodotracker.abuse.ch/downloads/ipblocklist.txt",
+  "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -147,11 +150,11 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [accept]
 # Force every "vetctl accept" to name an end date with --expires, so no risk
 # stays hidden forever. Good for teams; a little more typing.
-# require_expiry = false
+require_expiry = false
 
 # Expiry used when --expires is not given. "0" means never; "90d" brings
 # accepted findings back after 90 days for another look.
-# default_expiry = "0"
+default_expiry = "0"
 
 
 # ---------------------------------------------------------------------------
@@ -159,43 +162,43 @@ Secrets such as notification passwords can be given as `env:NAME` or
 # A normal scan walks only these high-risk places; --fs-deep walks everything.
 
 [filesystem]
-# The directories walked. Replacing this list drops the defaults; use
-# extra_paths to add to them instead.
-# paths = [
-#   "/etc", "/root", "/home",
-#   "/tmp", "/var/tmp", "/dev/shm",
-#   "/usr/local/bin", "/usr/local/sbin", "/opt", "/srv",
-#   "/var/www", "/var/spool/cron",
-#   "/etc/systemd/system", "/usr/lib/systemd/system",
-# ]
+# The directories walked. Use extra_paths to add your own without editing
+# this list.
+paths = [
+  "/etc", "/root", "/home",
+  "/tmp", "/var/tmp", "/dev/shm",
+  "/usr/local/bin", "/usr/local/sbin", "/opt", "/srv",
+  "/var/www", "/var/spool/cron",
+  "/etc/systemd/system", "/usr/lib/systemd/system",
+]
 
 # Added to paths, e.g. ["/data/apps"]. More paths find more, but scans take
 # longer.
-# extra_paths = []
+extra_paths = []
 
 # A file with more paths, one per line or separated by ";". Lets config
 # management tools manage the list without touching this file.
-# paths_file = ""
+paths_file = ""
 
 # Never walk these (and nothing below them), e.g. ["/home/backup"].
-# exclude = []
+exclude = []
 
 # How many directory levels deep to go. Lower is faster; higher finds files
 # buried deeper.
-# max_depth = 12
+max_depth = 12
 
 [filesystem.deep]
 # Paths skipped by --fs-deep. Virtual filesystems and Docker image layers are
-# skipped by default; walking them is slow and finds nothing useful.
-# exclude_paths = ["/proc", "/sys", "/dev", "/run", "/var/lib/docker/overlay2"]
+# skipped; walking them is slow and finds nothing useful.
+exclude_paths = ["/proc", "/sys", "/dev", "/run", "/var/lib/docker/overlay2"]
 
 # Filesystem types skipped by --fs-deep. Network shares are skipped so a scan
 # does not crawl (and load) a NAS. "*" matches anything, e.g. "fuse.*".
-# exclude_fstypes = ["nfs", "nfs4", "cifs", "smb3", "fuse.*", "proc", "sysfs", "devtmpfs", "tmpfs", "cgroup", "cgroup2", "overlay", "squashfs"]
+exclude_fstypes = ["nfs", "nfs4", "cifs", "smb3", "fuse.*", "proc", "sysfs", "devtmpfs", "tmpfs", "cgroup", "cgroup2", "overlay", "squashfs"]
 
 # Directory names skipped anywhere, e.g. btrfs or ZFS snapshots that would
 # report every finding once per snapshot.
-# exclude_names = [".snapshots"]
+exclude_names = [".snapshots"]
 
 
 # ---------------------------------------------------------------------------
@@ -206,31 +209,31 @@ Secrets such as notification passwords can be given as `env:NAME` or
 # requirements.txt and Cargo.lock in the filesystem paths. Lock files in
 # caches and tool folders (Go module cache, ~/.local/share, node_modules,
 # test fixtures) are skipped, because upgrading the server cannot fix them.
-# app_dependencies = true
+app_dependencies = true
 
 # Report an OS release or language runtime that is past (or near) its end of
 # life and no longer gets security fixes. Data from endoflife.date.
-# eol = true
+eol = true
 
 # How long before end of life to start warning.
-# eol_warn = "90d"
+eol_warn = "90d"
 
 # Runtimes checked for end of life. Remove ones you do not care about.
-# runtimes = ["python", "nodejs", "php", "go", "ruby", "java"]
+runtimes = ["python", "nodejs", "php", "go", "ruby", "java"]
 
 # EPSS is the estimated probability (0 to 1) that a vulnerability gets
 # exploited in the next 30 days. Above this value a finding is raised in
 # priority. Lower finds more and is noisier; 0.1 is about the top 10 percent.
-# epss_threshold = 0.1
+epss_threshold = 0.1
 
 # Skip vulnerabilities with no fixed version yet. true keeps the list to what
 # you can act on now (an upgrade); false also shows unfixed ones, useful when
 # you might mitigate or replace the software instead.
-# ignore_unfixed = true
+ignore_unfixed = true
 
 # Check running Docker images for known vulnerabilities and outdated tags.
 # Packages inside images are only checked with --docker-deep (slower).
-# docker = true
+docker = true
 
 
 # ---------------------------------------------------------------------------
@@ -238,24 +241,23 @@ Secrets such as notification passwords can be given as `env:NAME` or
 
 [docker]
 # Path to the Docker socket. Podman's is usually /run/podman/podman.sock.
-# socket = "/var/run/docker.sock"
+socket = "/var/run/docker.sock"
 
 # How to log in to registries when checking for newer images:
 #   anonymous  no login (works for public images; Docker Hub rate limits
 #              anonymous pulls, which can make checks fail on busy hosts)
 #   docker     use the logins in docker_config (~/.docker/config.json)
-#   config     use the [[docker.registries]] entries below
-# registry_auth = "anonymous"
+#   config     use the [[docker.registries]] blocks below
+registry_auth = "anonymous"
 
 # Path to config.json for registry_auth = "docker". Empty means root's.
-# docker_config = ""
+docker_config = ""
 
 # How long a registry answer (the newest digest of a tag) is cached. Shorter
 # notices new images sooner but makes more registry requests.
-# cache_ttl = "12h"
+cache_ttl = "12h"
 
-# One block per registry, for registry_auth = "config". Remove the "# " from
-# all of these lines, including the one with the double brackets.
+# One block per registry, for registry_auth = "config".
 # [[docker.registries]]
 # host = "ghcr.io"
 # username = "me"
@@ -268,13 +270,13 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [hardening]
 # Accounts with a login shell that have not logged in for this many days are
 # reported as unused. Lower is stricter.
-# unused_account_days = 90
+unused_account_days = 90
 
 # Accounts never reported as unused, e.g. ["deploy", "backup"].
-# ignore_users = []
+ignore_users = []
 
 # Files and directories whose owner and mode are checked.
-# sensitive_paths = ["/etc/shadow", "/etc/gshadow", "/etc/passwd", "/etc/group", "/etc/sudoers", "/etc/ssh/sshd_config", "/root", "/etc/crontab"]
+sensitive_paths = ["/etc/shadow", "/etc/gshadow", "/etc/passwd", "/etc/group", "/etc/sudoers", "/etc/ssh/sshd_config", "/root", "/etc/crontab"]
 
 
 # ---------------------------------------------------------------------------
@@ -283,48 +285,48 @@ Secrets such as notification passwords can be given as `env:NAME` or
 
 [apps.docker]
 # Set false to skip all Docker daemon and container checks.
-# enabled = true
+enabled = true
 
 # Container names allowed to break a rule, so a deliberate choice is not
 # reported on every scan. Each one is a real risk you accept for that
 # container (vetctl accept <id> does the same for a single finding).
-# allow_privileged = []                  # full access to the host
-# allow_socket_mount = []                # may mount docker.sock, e.g. ["portainer", "traefik"]
-# allow_host_network = []                # shares the host's network
-# allow_root = []                        # runs as root inside the container
+allow_privileged = []                    # full access to the host
+allow_socket_mount = []                  # may mount docker.sock, e.g. ["portainer", "traefik"]
+allow_host_network = []                  # shares the host's network
+allow_root = []                          # runs as root inside the container
 
 # Path to the Docker daemon config checked for safe defaults.
-# daemon_config = "/etc/docker/daemon.json"
+daemon_config = "/etc/docker/daemon.json"
 
 [apps.nginx]
-# enabled = true
+enabled = true
 
 # Also check nginx running inside containers (reads "nginx -T" from them).
-# containers = true
+containers = true
 
 # Response headers every HTTPS server block should set. Add e.g.
 # "Content-Security-Policy" for stricter checks.
-# require_headers = ["Strict-Transport-Security", "X-Content-Type-Options"]
+require_headers = ["Strict-Transport-Security", "X-Content-Type-Options"]
 
 # server_name values never checked, e.g. internal-only sites.
-# ignore_servers = []
+ignore_servers = []
 
 [apps.apache]
-# enabled = true
-# containers = true
-# require_headers = ["Strict-Transport-Security", "X-Content-Type-Options"]
-# ignore_servers = []
+enabled = true
+containers = true
+require_headers = ["Strict-Transport-Security", "X-Content-Type-Options"]
+ignore_servers = []
 
 [apps.npm]
 # Nginx Proxy Manager, detected from its container.
-# enabled = true
+enabled = true
 
 # Accept the admin UI (port 81) being reachable from outside. Only set this
 # if a firewall or VPN in front of the host already protects it.
-# admin_public_ok = false
+admin_public_ok = false
 
 # Paths of NPM's /data volume, if auto-detection misses it.
-# data_dirs = []
+data_dirs = []
 
 
 # ---------------------------------------------------------------------------
@@ -333,19 +335,19 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [surface]
 # Ports that may listen on a public address. Anything else listening
 # publicly is reported.
-# allowed_public_ports = [22, 80, 443]
+allowed_public_ports = [22, 80, 443]
 
 # Connect to local TLS ports to check protocols, ciphers and certificates.
 # Only connects to this machine itself.
-# tls_probe = true
-# tls_ports = [443, 465, 636, 853, 993, 995, 5986, 6443, 8443]
+tls_probe = true
+tls_ports = [443, 465, 636, 853, 993, 995, 5986, 6443, 8443]
 
 # Where certificate files are searched for expiry checks.
-# cert_paths = ["/etc/letsencrypt/live", "/etc/ssl/certs/local", "/etc/nginx", "/etc/apache2", "/etc/haproxy"]
+cert_paths = ["/etc/letsencrypt/live", "/etc/ssl/certs/local", "/etc/nginx", "/etc/apache2", "/etc/haproxy"]
 
 # Warn this many days before a certificate expires. Let's Encrypt renews at
 # 30 days left, so 21 means "renewal has failed".
-# cert_warn_days = 21
+cert_warn_days = 21
 
 
 # ---------------------------------------------------------------------------
@@ -354,26 +356,26 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [logins]
 # Where login events are read from. "auto" picks what the system has;
 # otherwise any of: journald, auth.log, secure, wtmp.
-# sources = ["auto"]
+sources = ["auto"]
 
 # Report an IP with this many failed logins within burst_window. Lower
 # catches slower attacks and reports more scanners (any public SSH port gets
 # some).
-# failed_burst = 10
-# burst_window = "5m"
+failed_burst = 10
+burst_window = "5m"
 
 # Successful logins in this local time range are reported. "" disables it.
-# odd_hours = "00:00-05:00"
+odd_hours = "00:00-05:00"
 
 # Successful logins from a new IP are reported. This many IPs are remembered.
-# max_known_ips = 1000
+max_known_ips = 1000
 
 # Successful logins from other countries are reported, e.g. ["DE", "NL"].
 # Needs [logins.geoip]. Empty disables the check.
-# allowed_countries = []
+allowed_countries = []
 
 # IPs or CIDRs never reported, e.g. your office or VPN: ["203.0.113.0/24"].
-# ignore_ips = []
+ignore_ips = []
 
 [logins.geoip]
 # Country lookup for allowed_countries:
@@ -382,16 +384,16 @@ Secrets such as notification passwords can be given as `env:NAME` or
 #   maxmind  MaxMind GeoLite2, free account (account_id and license_key)
 #   ipinfo   ipinfo.io lite database, free account (token)
 # The database is downloaded and looked up locally; IPs are never sent out.
-# provider = ""
+provider = ""
 
 # Use an existing .mmdb file instead of downloading one.
-# database = ""
-# account_id = ""
-# license_key = ""
-# token = ""
+database = ""
+account_id = ""
+license_key = ""
+token = ""
 
 # Download a new database when the cached one is older than this.
-# max_age = "30d"
+max_age = "30d"
 
 
 # ---------------------------------------------------------------------------
@@ -400,11 +402,11 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [secrets]
 # Extra regular expressions for tokens in shell history, for in-house token
 # formats. Built-in patterns already cover common cloud and Git providers.
-# history_patterns = []
+history_patterns = []
 
 # Files larger than this (bytes) are not searched. Higher finds secrets in
 # big files and makes scans slower.
-# max_file_size = 1048576
+max_file_size = 1048576
 
 
 # ---------------------------------------------------------------------------
@@ -414,14 +416,14 @@ Secrets such as notification passwords can be given as `env:NAME` or
 # Verify installed package files against the package manager's checksums
 # (dpkg --verify, rpm -V, pacman -Qkk, apk audit). Finds tampered binaries;
 # takes a minute or more on large systems.
-# integrity = true
+integrity = true
 
 # Repository hosts you consider first party (your own mirror or vendor
 # repositories). Other third-party repositories are reported.
-# trusted_repo_hosts = []
+trusted_repo_hosts = []
 
 # Directories where binaries not owned by any package are reported.
-# binary_dirs = ["/usr/bin", "/usr/sbin", "/bin", "/sbin", "/usr/local/bin", "/usr/local/sbin"]
+binary_dirs = ["/usr/bin", "/usr/sbin", "/bin", "/sbin", "/usr/local/bin", "/usr/local/sbin"]
 
 
 # ---------------------------------------------------------------------------
@@ -430,22 +432,22 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [behaviour]
 # Plant canary files ("vetctl canary") and report when one is read or
 # changed. Cheap and with few false alarms.
-# canaries = true
-# canary_paths = []                      # extra canary files
+canaries = true
+canary_paths = []                        # extra canary files
 
 # A process using more CPU than this (percent of one core) over cpu_sample
 # is checked for crypto mining. A longer sample is more accurate and slower.
-# miner_cpu_percent = 80
-# cpu_sample = "2s"
+miner_cpu_percent = 80
+cpu_sample = "2s"
 
 # Outbound connections to these ports look like mining pools.
-# miner_ports = [3333, 4444, 5555, 7777, 9999, 14433, 14444, 45560, 45700]
+miner_ports = [3333, 4444, 5555, 7777, 9999, 14433, 14444, 45560, 45700]
 
 # Processes running from these directories are reported.
-# suspicious_dirs = ["/tmp", "/var/tmp", "/dev/shm"]
+suspicious_dirs = ["/tmp", "/var/tmp", "/dev/shm"]
 
 # Report outbound connections to addresses on the blocklists in [feeds].
-# blocklist_outbound = true
+blocklist_outbound = true
 
 
 # ---------------------------------------------------------------------------
@@ -454,30 +456,30 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [disk]
 # Read S.M.A.R.T. health with smartctl (from smartmontools). Has no effect on
 # virtual machines, which have no real disks.
-# smart = true
+smart = true
 
 # Filesystem fill level (percent) for a warning and for a critical finding.
 # fill_warn must not be higher than fill_crit.
-# fill_warn = 80
-# fill_crit = 90
+fill_warn = 80
+fill_crit = 90
 
 # Inode use (percent) for a warning. Many small files can fill the inodes
 # before the space.
-# inode_warn = 90
+inode_warn = 90
 
 # Mount points never checked, e.g. ["/mnt/backup"].
-# ignore_mounts = []
+ignore_mounts = []
 
 # Disks behind RAID controllers or USB bridges, which smartctl cannot find
-# by itself. Remove the "# " from all lines of a block.
+# by itself. One block per disk.
 # [[disk.devices]]
 # device = "/dev/sda"
 # type = "megaraid,0"                    # passed to smartctl -d
 
 
 # ---------------------------------------------------------------------------
-# Backups (ops module): reports a backup that is older than max_age. Remove
-# the "# " from all lines of a block. Nothing is written to the repository.
+# Backups (ops module): reports a backup that is older than max_age. One
+# block per repository. Nothing is written to the repository.
 
 [backup]
 # [[backup.restic]]
@@ -501,31 +503,31 @@ Secrets such as notification passwords can be given as `env:NAME` or
 [notify]
 # Lowest severity that is sent: low, medium, high or critical. Lower means
 # more messages.
-# threshold = "high"
+threshold = "high"
 
 # How findings are sent:
 #   scan     one message per scan with everything (fewer messages)
 #   finding  one message per finding (easier to track, can be many)
-# grouping = "scan"
+grouping = "scan"
 
 # What a message contains, any of:
 #   hostname  the machine's name
 #   counts    findings per severity
 #   changes   new and resolved since the last scan
 #   top       the most important findings (see top_others)
-# content = ["hostname", "counts", "changes", "top"]
+content = ["hostname", "counts", "changes", "top"]
 
 # The top list always has every critical finding plus this many others.
-# top_others = 10
+top_others = 10
 
 # Also notify when a scan fails (e.g. a crash or a full disk).
-# on_failure = true
+on_failure = true
 
 # Also notify when findings are resolved.
-# on_resolved = false
+on_resolved = false
 
-# Channels: add as many as you like, of any kind. Remove the "# " from all
-# lines of a block. Secrets accept "env:NAME" and "file:/path".
+# Channels: add as many as you like, of any kind. Secrets accept "env:NAME"
+# and "file:/path".
 #
 # [[notify.ntfy]]
 # url = "https://ntfy.sh"
@@ -555,8 +557,8 @@ Secrets such as notification passwords can be given as `env:NAME` or
 # Prometheus: write metrics for node_exporter's textfile collector.
 
 [prometheus]
-# enabled = false
-# textfile_dir = "/var/lib/prometheus/node-exporter"
+enabled = false
+textfile_dir = "/var/lib/prometheus/node-exporter"
 
 
 # ---------------------------------------------------------------------------
@@ -569,10 +571,10 @@ Secrets such as notification passwords can be given as `env:NAME` or
 #   own     vetctl keeps a private copy and refreshes it on every run (always
 #           fresh, never touches the system's index; uses disk and bandwidth)
 #   system  refresh the system's own index (fresh, but changes system state)
-# index_mode = "flag"
+index_mode = "flag"
 
 # Warn when the system's index is older than this.
-# stale_after = "7d"
+stale_after = "7d"
 
 
 # ---------------------------------------------------------------------------
@@ -580,13 +582,13 @@ Secrets such as notification passwords can be given as `env:NAME` or
 
 [watcher]
 # What the watcher follows: canary files, logins and config drift.
-# canaries = true
-# logins = true
-# drift = true
+canaries = true
+logins = true
+drift = true
 
 # Minimum time between alerts for the same thing. Shorter alerts on every
 # repeat; longer avoids floods during an attack.
-# cooldown = "5m"
+cooldown = "5m"
 
 
 # ---------------------------------------------------------------------------
@@ -594,11 +596,11 @@ Secrets such as notification passwords can be given as `env:NAME` or
 
 [update]
 # Where releases are downloaded from. Change it only to use a mirror.
-# url = "https://github.com/TRC-Loop/vetctl/releases/latest/download"
+url = "https://github.com/TRC-Loop/vetctl/releases/latest/download"
 
 # The minisign public key (RWQ...) or a path to a .pub file. Empty uses the
 # key built into vetctl. Only set it for your own builds.
-# public_key = ""
+public_key = ""
 
 
 # ---------------------------------------------------------------------------
@@ -606,8 +608,8 @@ Secrets such as notification passwords can be given as `env:NAME` or
 
 [rules]
 # Directory with rule files (*.toml).
-# dir = "/etc/vetctl/rules.d"
+dir = "/etc/vetctl/rules.d"
 
 # Rule IDs to skip, built-in or your own.
-# disabled = []
+disabled = []
 ```

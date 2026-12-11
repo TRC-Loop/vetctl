@@ -37,7 +37,7 @@ func GenMarkdown(dir string) error {
 }
 
 // GenConfigReference writes the configuration reference page: how to
-// create the file, then the full commented example.
+// create the file, then the full example.
 func GenConfigReference(path string) error {
 	var b strings.Builder
 	// Split so REUSE does not read these lines as this file's own header.
@@ -49,8 +49,9 @@ vetctl reads ` + "`/etc/vetctl/config.toml`" + `. The file is optional: without 
 option has the default shown below. Use ` + "`-c FILE`" + ` or the ` + "`VETCTL_CONFIG`" + `
 environment variable for another path.
 
-Create it with every option commented out, then uncomment what you want to
-change:
+Create it with every option set to its default and explained, then change
+what you need (optional blocks such as notification channels are commented
+out until you fill them in):
 
 ` + "```sh" + `
 sudo vetctl config init     # write /etc/vetctl/config.toml
