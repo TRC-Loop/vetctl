@@ -7,6 +7,7 @@ package inventory
 
 import (
 	"context"
+	"strings"
 
 	"github.com/TRC-Loop/vetctl/internal/scan"
 )
@@ -54,38 +55,84 @@ type Owners struct {
 	Complete bool
 }
 
-// Owner returns the package owning path.
+// NewOwners builds an index from a path to package map (for tests and images).
+func NewOwners(files map[string]string) *Owners { return &Owners{files: files, Complete: true} }
+
+// Len returns the number of indexed files.
+func (o *Owners) Len() int {
+	if o == nil {
+		return 0
+	}
+	return len(o.files)
+}
+
+// Owner returns the package owning path. On merged /usr systems the
+// package may list /bin/x while the process maps /usr/bin/x (or the other
+// way round), so both spellings are tried.
 func (o *Owners) Owner(path string) (string, bool) {
 	if o == nil {
 		return "", false
 	}
-	p, ok := o.files[path]
-	return p, ok
+	if p, ok := o.files[path]; ok {
+		return p, true
+	}
+	for _, d := range []string{"/bin/", "/sbin/", "/lib/", "/lib64/", "/lib32/"} {
+		if rest, ok := strings.CutPrefix(path, "/usr"+d); ok {
+			if p, ok := o.files[d+rest]; ok {
+				return p, true
+			}
+		}
+		if rest, ok := strings.CutPrefix(path, d); ok {
+			if p, ok := o.files["/usr"+d+rest]; ok {
+				return p, true
+			}
+		}
+	}
+	return "", false
 }
 
 // OSPackages returns the installed OS packages, computed once per scan.
 func OSPackages(ctx context.Context, env *scan.Env) ([]Package, error) {
-	return nil, nil
+	v, err := env.Memo("inventory.packages", func() (any, error) {
+		return readOSPackages(ctx, env.FS, env.Run, env.Host.OS)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]Package), nil
 }
 
 // AppDependencies returns dependencies from lock files in the filesystem
 // scope (go.sum, package-lock.json, requirements.txt, Cargo.lock), once per scan.
 func AppDependencies(ctx context.Context, env *scan.Env) ([]Dependency, error) {
-	return nil, nil
+	v, err := env.Memo("inventory.appdeps", func() (any, error) {
+		return scanAppDependencies(ctx, env)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]Dependency), nil
 }
 
 // FileOwners returns the file to package index, once per scan.
 func FileOwners(ctx context.Context, env *scan.Env) (*Owners, error) {
-	return &Owners{files: map[string]string{}}, nil
+	v, err := env.Memo("inventory.owners", func() (any, error) {
+		return readOwners(ctx, env.FS, env.Run)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.(*Owners), nil
 }
 
 // DockerImages returns packages inside every local image (--docker-deep).
+// With software targets only matching images are exported.
 func DockerImages(ctx context.Context, env *scan.Env) ([]ImageInventory, error) {
-	return nil, nil
-}
-
-// Compare compares two versions using the rules of the package manager
-// (dpkg, rpm, apk, pacman). It returns -1, 0 or 1.
-func Compare(manager, a, b string) int {
-	return 0
+	v, err := env.Memo("inventory.images", func() (any, error) {
+		return scanDockerImages(ctx, env)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]ImageInventory), nil
 }
