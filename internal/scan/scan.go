@@ -232,6 +232,7 @@ type Reporter struct {
 	passed   []finding.Check
 	errors   []report.Error
 	state    map[string]any
+	ids      map[string]bool // finding IDs used in this scan, shared by all modules
 }
 
 // Module returns the module name.
@@ -274,6 +275,14 @@ func (r *Reporter) Find(f finding.Finding) {
 		f.Severity = finding.Low
 	}
 	r.mu.Lock()
+	// Two findings with the same subject (e.g. two installed versions of a
+	// package) would share an ID; mix in the title, which names the version.
+	if r.ids != nil {
+		for i := 0; r.ids[f.ID] && i < 8; i++ {
+			f.ID = finding.MakeID(f.Module, f.Check, f.Subject+"\x00"+f.Title+strings.Repeat("\x00", i))
+		}
+		r.ids[f.ID] = true
+	}
 	r.findings = append(r.findings, f)
 	r.step()
 	r.mu.Unlock()
@@ -376,12 +385,13 @@ func (e *Engine) Run(ctx context.Context, env *Env) *report.Report {
 		env.Run = &statusRunner{Runner: orig, sink: sink}
 		defer func() { env.Run = orig }()
 	}
+	ids := map[string]bool{}
 	for i, m := range e.Modules {
 		if ctx.Err() != nil {
 			rep.Errors = append(rep.Errors, report.Error{Message: "scan interrupted: " + ctx.Err().Error()})
 			break
 		}
-		r := &Reporter{module: m.Name(), sink: sink, now: env.Now}
+		r := &Reporter{module: m.Name(), sink: sink, now: env.Now, ids: ids}
 		sink.ModuleStart(i+1, len(e.Modules), m.Name())
 		mstart := time.Now()
 		err := runModule(ctx, m, env, r)

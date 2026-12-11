@@ -461,9 +461,91 @@ func (st *run) checkDocker() int {
 	emit(r, analyzeDaemon(f))
 
 	if st.snap != nil {
+		var all results
 		for _, c := range st.snap.Containers {
-			emit(r, analyzeContainer(c, st.imageCreated(c), cfg, st.now))
+			all = append(all, analyzeContainer(c, st.imageCreated(c), cfg, st.now)...)
 		}
+		emit(r, groupRoutine(all))
 	}
 	return 1
+}
+
+// routineChecks are container checks that typically fire for most
+// containers. Reported one finding per container they would bury the
+// findings that matter (a mounted Docker socket, a privileged container),
+// so containers with the same issue share one finding.
+var routineChecks = map[string]string{
+	"docker.root_user":      "run as root",
+	"docker.memory_limit":   "have no memory limit",
+	"docker.latest_tag":     "use an unpinned image (:latest)",
+	"docker.restart_policy": "have no restart policy",
+	"docker.image_age":      "run images older than 180 days",
+}
+
+// groupRoutine merges findings of routineChecks across containers when two
+// or more containers share them. Other findings and passes are unchanged.
+func groupRoutine(rs results) results {
+	byCheck := map[string][]finding.Finding{}
+	var out results
+	for _, x := range rs {
+		if !x.pass {
+			if _, ok := routineChecks[x.f.Check]; ok {
+				byCheck[x.f.Check] = append(byCheck[x.f.Check], x.f)
+				continue
+			}
+		}
+		out = append(out, x)
+	}
+	checks := make([]string, 0, len(byCheck))
+	for c := range byCheck {
+		checks = append(checks, c)
+	}
+	slices.Sort(checks)
+	for _, check := range checks {
+		fs := byCheck[check]
+		if len(fs) == 1 {
+			out = append(out, result{f: fs[0]})
+			continue
+		}
+		names := make([]string, 0, len(fs))
+		sev := finding.Low
+		var lines strings.Builder
+		for _, f := range fs {
+			name := containerFromSubject(f.Subject)
+			names = append(names, name)
+			sev = max(sev, f.Severity)
+			lines.WriteString("  " + strings.TrimPrefix(f.Title, "docker: ") + "\n")
+		}
+		shown := names
+		more := ""
+		if len(shown) > 4 {
+			more = fmt.Sprintf(", +%d more", len(shown)-4)
+			shown = shown[:4]
+		}
+		fix := fs[0].Fix
+		if fix != nil {
+			fx := *fix
+			fx.Note = "For each container listed: " + strings.TrimPrefix(fx.Note, "Change the service "+names[0]+" in your compose file (or the matching docker run flags) and recreate it:")
+			fix = &fx
+		}
+		out = append(out, result{f: finding.Finding{
+			Check:    check,
+			Subject:  "docker:containers:" + strings.TrimPrefix(check, "docker."),
+			Severity: sev,
+			Title:    fmt.Sprintf("docker: %d containers %s (%s%s)", len(fs), routineChecks[check], strings.Join(shown, ", "), more),
+			Detail:   fs[0].Detail + "\n\nAffected containers:\n" + lines.String(),
+			Fix:      fix,
+			Evidence: map[string]any{"containers": names},
+		}})
+	}
+	return out
+}
+
+// containerFromSubject extracts NAME from "docker:container/NAME:check".
+func containerFromSubject(s string) string {
+	s = strings.TrimPrefix(s, "docker:container/")
+	if i := strings.LastIndex(s, ":"); i >= 0 {
+		s = s[:i]
+	}
+	return s
 }

@@ -69,9 +69,9 @@ func checkOSPackages(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *f
 		}
 		pkgs = keep
 	}
-	pkgs, oldKernels := dropInactiveKernels(pkgs, env.Host.Kernel)
-	if oldKernels > 0 {
-		r.Info("skipping %d installed kernel version(s) that are not running (%s is)", oldKernels, env.Host.Kernel)
+	pkgs, droppedKernels := dropInactiveKernels(pkgs, env.Host.Kernel)
+	if n := kernelVersions(droppedKernels); n > 0 {
+		r.Info("skipping %d installed kernel version(s) that are not running (%s is)", n, strings.TrimSpace(env.Host.Kernel))
 	}
 	if len(pkgs) == 0 {
 		r.Info("no installed packages to check")
@@ -79,7 +79,7 @@ func checkOSPackages(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *f
 		return
 	}
 	manager := pkgs[0].Manager
-	groups := groupBySource(pkgs)
+	groups, pendingKernel := splitKernelGroups(groupBySource(pkgs), droppedKernels)
 	switch {
 	case env.Host.OS.Family == host.FamilyArch || manager == "pacman":
 		if err := matchArch(ctx, fc, groups); err != nil {
@@ -102,9 +102,15 @@ func checkOSPackages(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *f
 	}
 
 	var vulnerable []*pkgGroup
+	var reboot []finding.Finding
 	unfixedPkgs := 0
 	for _, g := range groups {
 		g.vulns = dedupe(g.vulns, g.manager)
+		if isKernelGroup(g) {
+			if fixed := splitRebootFixed(g, pendingKernel); len(fixed) > 0 && len(reboot) == 0 {
+				reboot = append(reboot, rebootFinding(g.version, pendingKernel, fixed, p, g.manager))
+			}
+		}
 		if env.Config.Vulns.IgnoreUnfixed {
 			n := len(g.vulns)
 			g.vulns = slices.DeleteFunc(g.vulns, func(v feeds.Vuln) bool { return v.Fixed == "" })
@@ -118,6 +124,10 @@ func checkOSPackages(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *f
 	}
 	if unfixedPkgs > 0 {
 		r.Info("%d packages only have vulnerabilities without a fix yet; not reported (set vulns.ignore_unfixed = false to see them)", unfixedPkgs)
+	}
+	for _, f := range reboot {
+		r.AddTotal(1)
+		r.Find(f)
 	}
 	if len(vulnerable) == 0 {
 		r.Pass("os.packages", fmt.Sprintf("%d installed packages, no known vulnerabilities", len(pkgs)))
@@ -233,6 +243,11 @@ func upgradeCommands(manager string, names []string) []string {
 func osFinding(env *scan.Env, p *prioritizer, g *pkgGroup) finding.Finding {
 	a := p.assess(g.vulns, g.manager)
 	note := p.applyContext(&a, g.binaries, g.source)
+	// Most kernel CVEs need local access or a specific driver; with
+	// thousands of them, CVSS alone would always say critical.
+	if isKernelGroup(g) && len(a.kev) == 0 && a.sev > finding.High {
+		a.sev = finding.High
+	}
 
 	title := titleFor(g.source, g.version, a, len(a.ordered))
 	var ctxParts []string

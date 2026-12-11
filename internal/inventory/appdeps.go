@@ -30,6 +30,38 @@ var lockFileNames = map[string]bool{
 	"Cargo.lock":        true,
 }
 
+// skipDirNames are directories never searched for lock files: dependency
+// trees of other projects, VCS data, build output and test fixtures.
+var skipDirNames = map[string]bool{
+	"node_modules": true, ".git": true, "vendor": true, "target": true,
+	"__pycache__": true, ".cache": true, "testdata": true, "fixtures": true,
+	".github": true, ".npm": true, ".nvm": true, ".rustup": true,
+	".oh-my-zsh": true, ".vscode-server": true, ".cursor-server": true,
+	".m2": true, ".gradle": true, "snap": true,
+}
+
+// skipDirPaths are path fragments of tool and package caches. Lock files in
+// them belong to tools (an IDE's bundled eslint, an editor plugin, the Go
+// module cache), not to software the admin deploys, and cannot be fixed by
+// upgrading anything on the server.
+var skipDirPaths = []string{
+	"/go/pkg/mod", "/.local/share/", "/.cargo/registry", "/.cargo/git",
+	"/.local/lib/python", "/.pyenv/", "/.nvm/",
+}
+
+func skipDepDir(p, name string) bool {
+	if skipDirNames[name] {
+		return true
+	}
+	p += "/"
+	for _, frag := range skipDirPaths {
+		if strings.Contains(p, frag) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsLockFile reports whether a base name is a supported lock file.
 func IsLockFile(name string) bool { return lockFileNames[name] }
 
@@ -41,8 +73,7 @@ func scanAppDependencies(ctx context.Context, env *scan.Env) ([]Dependency, erro
 	files := map[string][]byte{}
 	err = w.Walk(ctx, func(p string, d fs.DirEntry) error {
 		if d.IsDir() {
-			switch d.Name() {
-			case "node_modules", ".git", "vendor", "target", "__pycache__", ".cache":
+			if skipDepDir(p, d.Name()) {
 				return fs.SkipDir
 			}
 			return nil
