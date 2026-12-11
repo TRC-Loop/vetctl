@@ -167,6 +167,12 @@ Not released yet. The plan:
 - distro packages (`.deb`, `.rpm`, `.apk`, AUR) and `go install`
 - releases signed with [minisign](https://jedisct1.github.io/minisign/), verified by the install script and by `vetctl update`
 
+Releases are signed with this minisign key:
+
+```text
+RWSzGeZE4a/T5iU9Qk9D8KOw8BzfIG0FixoQ/jm/CAxYbaOaqVVpOMap
+```
+
 To build from source today:
 
 ```sh

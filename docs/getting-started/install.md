@@ -56,6 +56,22 @@ question). Running it again updates vetctl in place.
 | `--uninstall` | remove the binary, timer and cron job |
 | `--uninstall --purge` | also remove config, reports, caches and the `vetctl` user |
 
+## Verifying a download by hand
+
+Every release file has a `.minisig` signature made with the vetctl release
+key:
+
+```text
+RWSzGeZE4a/T5iU9Qk9D8KOw8BzfIG0FixoQ/jm/CAxYbaOaqVVpOMap
+```
+
+```sh
+minisign -Vm vetctl_linux_amd64 -P RWSzGeZE4a/T5iU9Qk9D8KOw8BzfIG0FixoQ/jm/CAxYbaOaqVVpOMap
+```
+
+The same key is built into release binaries, so `vetctl update` checks every
+update against it before installing.
+
 ## Packages
 
 Releases will include `.deb`, `.rpm` and `.apk` packages and an AUR package.

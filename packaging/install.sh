@@ -27,7 +27,8 @@ set -eu
 
 REPO="TRC-Loop/vetctl"
 DOCS="https://trc-loop.github.io/vetctl"
-PUBKEY="${VETCTL_PUBKEY:-}"
+# Release signing key (minisign). Overridable with VETCTL_PUBKEY.
+PUBKEY="${VETCTL_PUBKEY:-RWSzGeZE4a/T5iU9Qk9D8KOw8BzfIG0FixoQ/jm/CAxYbaOaqVVpOMap}"
 VERSION=""
 BIN_DIR="/usr/local/bin"
 UNINSTALL=0
@@ -279,7 +280,7 @@ else
 	[ "$want" = "$got" ] ||
 		die "The checksum does not match. Nothing was installed." "The download was corrupted or changed. Please try again."
 	ok "Checksum verified"
-	note "Tip: install minisign and set VETCTL_PUBKEY to also check the release signature."
+	note "Tip: install minisign to also check the release signature."
 fi
 
 # --------------------------------------------------------------- install ---
