@@ -16,8 +16,9 @@ import (
 	"github.com/TRC-Loop/vetctl/internal/finding"
 )
 
-// osvBatchSize is the maximum number of queries per querybatch request.
-const osvBatchSize = 1000
+// osvBatchSize is the number of queries per querybatch request. OSV allows
+// 1000; smaller chunks run in parallel and let the progress bar move.
+const osvBatchSize = 100
 
 // osvDetailTTL is how long a vulnerability record is cached.
 const osvDetailTTL = 7 * 24 * time.Hour
@@ -85,10 +86,17 @@ func (c *Client) OSV(ctx context.Context, pkgs []Package) (map[int][]Vuln, error
 	if len(pkgs) == 0 {
 		return out, nil
 	}
+	start := time.Now()
 	ids, err := c.osvBatch(ctx, pkgs)
 	if err != nil {
 		return nil, err
 	}
+	nIDs := 0
+	for _, l := range ids {
+		nIDs += len(l)
+	}
+	c.info("OSV: %d packages looked up, %d with %d known vulnerabilities (%s)", len(pkgs), len(ids), nIDs, time.Since(start).Round(100*time.Millisecond))
+	start = time.Now()
 
 	// Load each distinct record once, in parallel. Most come from the cache
 	// after the first scan.
@@ -109,7 +117,7 @@ func (c *Client) OSV(ctx context.Context, pkgs []Package) (map[int][]Vuln, error
 		failed int
 	)
 	if len(todo) > 0 {
-		k := c.newCounter("OSV: vulnerability details", len(todo))
+		k := c.newCounter("OSV: loading vulnerability records", len(todo))
 		jobs := make(chan string)
 		var wg sync.WaitGroup
 		for range min(osvWorkers, len(todo)) {
@@ -145,6 +153,9 @@ func (c *Client) OSV(ctx context.Context, pkgs []Package) (map[int][]Vuln, error
 		return nil, err
 	}
 	c.status("")
+	if len(todo) > 0 {
+		c.info("OSV: %d vulnerability records loaded (%s)", len(todo)-failed, time.Since(start).Round(100*time.Millisecond))
+	}
 
 	for idx, list := range ids {
 		for _, id := range list {
@@ -170,25 +181,67 @@ const osvWorkers = 16
 // answer is cached by the hash of its request.
 func (c *Client) osvBatch(ctx context.Context, pkgs []Package) (map[int][]string, error) {
 	out := map[int][]string{}
+	var starts []int
 	for start := 0; start < len(pkgs); start += osvBatchSize {
-		end := min(start+osvBatchSize, len(pkgs))
-		c.status("OSV: looking up packages %d-%d of %d", start+1, end, len(pkgs))
-		queries := make([]osvQuery, 0, end-start)
-		for _, p := range pkgs[start:end] {
-			queries = append(queries, osvQuery{Package: osvPkg{Name: p.Name, Ecosystem: p.Ecosystem}, Version: p.Version})
-		}
-		res, err := c.osvBatchChunk(ctx, queries)
-		if err != nil {
-			return nil, err
-		}
-		for i, list := range res {
-			if len(list) > 0 {
-				out[start+i] = list
+		starts = append(starts, start)
+	}
+	var (
+		mu       sync.Mutex
+		firstErr error
+		done     int64
+	)
+	label := "OSV: looking up packages"
+	c.progress().Task(label, 0, int64(len(pkgs)), false)
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range min(osvBatchWorkers, len(starts)) {
+		wg.Go(func() {
+			for start := range jobs {
+				end := min(start+osvBatchSize, len(pkgs))
+				queries := make([]osvQuery, 0, end-start)
+				for _, p := range pkgs[start:end] {
+					queries = append(queries, osvQuery{Package: osvPkg{Name: p.Name, Ecosystem: p.Ecosystem}, Version: p.Version})
+				}
+				res, err := c.osvBatchChunk(ctx, queries)
+				mu.Lock()
+				if err != nil {
+					if firstErr == nil {
+						firstErr = err
+					}
+				} else {
+					for i, list := range res {
+						if len(list) > 0 {
+							out[start+i] = list
+						}
+					}
+				}
+				done += int64(end - start)
+				c.progress().Task(label, done, int64(len(pkgs)), false)
+				mu.Unlock()
 			}
+		})
+	}
+feed:
+	for _, s := range starts {
+		select {
+		case jobs <- s:
+		case <-ctx.Done():
+			break feed
 		}
+	}
+	close(jobs)
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if firstErr != nil {
+		return nil, firstErr
 	}
 	return out, nil
 }
+
+// osvBatchWorkers is how many querybatch requests run at once.
+const osvBatchWorkers = 4
 
 func (c *Client) osvBatchChunk(ctx context.Context, queries []osvQuery) ([][]string, error) {
 	body, err := json.Marshal(map[string]any{"queries": queries})

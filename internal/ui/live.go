@@ -44,8 +44,13 @@ type Live struct {
 	width   int
 	// showBar disables the bar (log lines only) when false.
 	showBar bool
-	status  string
+	prefix  string
+	status  scan.Status
+	since   time.Time // when the current status text started
+	frame   int
 }
+
+var spinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
 // NewLive creates a live sink writing to w (normally stderr).
 func NewLive(w io.Writer, color bool, verb Verbosity, progress bool) *Live {
@@ -63,25 +68,65 @@ func (l *Live) drawBar() {
 	if l.bar == nil || !l.showBar {
 		return
 	}
-	s := strings.TrimRight(l.bar.String(), " ")
-	if l.status != "" {
-		room := l.width - 2 - visibleLen(s)
-		if room > 8 {
-			s += "  " + l.style.Dim(truncate(l.status, room))
-		}
+	var s string
+	st := l.status
+	spin := l.style.Accent(spinner[l.frame%len(spinner)])
+	elapsed := Duration(time.Since(l.since).Truncate(time.Second))
+	switch {
+	case st.Total > 0:
+		// A task with its own progress: replace the module bar with it.
+		s = l.prefix + " " + spin + " " + l.taskLine(st, elapsed)
+	case st.Text != "":
+		// Waiting on one step (a request, a command): spinner and timer.
+		room := max(l.width-4-visibleLen(l.prefix)-len(elapsed), 10)
+		s = l.prefix + " " + spin + " " + truncate(st.Text, room) + " " + l.style.Dim(elapsed)
+	default:
+		s = strings.TrimRight(l.bar.String(), " ")
 	}
 	fmt.Fprint(l.w, "\r\x1b[K"+s)
 	l.drawn = true
 }
 
-// Status sets the text shown next to the bar.
-func (l *Live) Status(text string) {
+// taskLine renders "OSV: details [#####.....] 1840/6120 30% 12s".
+func (l *Live) taskLine(st scan.Status, elapsed string) string {
+	done, total := min(st.Done, st.Total), st.Total
+	pct := float64(done) / float64(total)
+	counts := fmt.Sprintf("%d/%d", done, total)
+	if st.Bytes {
+		counts = sizeOf(done) + " / " + sizeOf(total)
+	}
+	tail := fmt.Sprintf(" %s %3.0f%% %s", counts, pct*100, elapsed)
+	room := l.width - 1 - visibleLen(l.prefix) - 3
+	text := truncate(st.Text, max(min(room/2, 40), 12))
+	barW := min(room-visibleLen(text)-visibleLen(tail)-3, 40)
+	if barW < 5 {
+		return truncate(text+tail, max(room, 10))
+	}
+	fill := int(pct * float64(barW))
+	return text + " [" + l.style.Accent(strings.Repeat("#", fill)) + strings.Repeat(".", barW-fill) + "]" + tail
+}
+
+func sizeOf(n int64) string {
+	switch {
+	case n >= 1<<20:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
+	case n >= 1<<10:
+		return fmt.Sprintf("%.0f KB", float64(n)/(1<<10))
+	}
+	return fmt.Sprintf("%d B", n)
+}
+
+// Status sets what the module is doing now.
+func (l *Live) Status(st scan.Status) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if text == l.status {
+	if st == l.status {
 		return
 	}
-	l.status = text
+	if st.Text != l.status.Text {
+		l.since = time.Now()
+	}
+	l.status = st
 	l.drawBar()
 }
 
@@ -107,9 +152,10 @@ func (l *Live) ModuleStart(index, total int, name string) {
 	bar.SetTemplateString(barTemplate)
 	bar.Set(pb.Static, true)
 	bar.Set(pb.Terminal, true)
-	bar.Set("prefix", fmt.Sprintf("[%d/%d] %-8s", index, total, name))
+	l.prefix = fmt.Sprintf("[%d/%d] %-8s", index, total, name)
+	bar.Set("prefix", l.prefix)
 	bar.SetWidth(max(min(l.width-1-statusWidth, 100), 40))
-	l.status = ""
+	l.status = scan.Status{}
 	bar.Start()
 	l.bar = bar
 	l.drawBar()
@@ -129,6 +175,7 @@ func (l *Live) tick(stop, stopped chan struct{}) {
 			return
 		case <-t.C:
 			l.mu.Lock()
+			l.frame++
 			l.drawBar()
 			l.mu.Unlock()
 		}
@@ -224,7 +271,7 @@ func NewLines(w io.Writer, verb Verbosity) *Lines { return &Lines{w: w, verb: ve
 
 func (l *Lines) ModuleStart(index, total int, name string) {}
 func (l *Lines) Progress(int, int)                         {}
-func (l *Lines) Status(string)                             {}
+func (l *Lines) Status(scan.Status)                        {}
 func (l *Lines) ModuleEnd(string, time.Duration)           {}
 
 func (l *Lines) Event(e scan.Event) {

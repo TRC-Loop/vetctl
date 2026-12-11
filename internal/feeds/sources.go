@@ -168,7 +168,13 @@ func (c *Client) EPSS(ctx context.Context, cves []string) (map[string]float64, e
 		batches = append(batches, missing[start:min(start+epssBatch, len(missing))])
 	}
 	if len(batches) > 0 {
-		k := c.newCounter(fmt.Sprintf("EPSS: scores for %d CVEs, batch", len(missing)), len(batches))
+		epssStart := time.Now()
+		k := c.newCounter("EPSS: loading exploit scores", len(batches))
+		defer func() {
+			if fetchErr == nil && ctx.Err() == nil {
+				c.info("EPSS: scores for %d CVEs loaded (%s)", len(missing), time.Since(epssStart).Round(100*time.Millisecond))
+			}
+		}()
 		var mu sync.Mutex
 		jobs := make(chan []string)
 		var wg sync.WaitGroup

@@ -16,16 +16,18 @@ import (
 )
 
 // Progress receives what the client is doing. *scan.Reporter implements it:
-// Status shows next to the progress bar, Info is logged.
+// Status and Task show on the progress line, Info is logged.
 type Progress interface {
 	Status(format string, args ...any)
+	Task(text string, done, total int64, bytes bool)
 	Info(format string, args ...any)
 }
 
 type nopProgress struct{}
 
-func (nopProgress) Status(string, ...any) {}
-func (nopProgress) Info(string, ...any)   {}
+func (nopProgress) Status(string, ...any)           {}
+func (nopProgress) Task(string, int64, int64, bool) {}
+func (nopProgress) Info(string, ...any)             {}
 
 // For returns the scan wide client, reporting progress to r.
 func For(env *scan.Env, r Progress) *Client {
@@ -65,7 +67,7 @@ type counter struct {
 
 func (c *Client) newCounter(label string, total int) *counter {
 	k := &counter{c: c, label: label, total: total}
-	c.status("%s 0/%d", label, total)
+	c.progress().Task(label, 0, int64(total), false)
 	return k
 }
 
@@ -73,11 +75,11 @@ func (k *counter) add() {
 	n := k.done.Add(1)
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if time.Since(k.last) < 150*time.Millisecond && int(n) != k.total {
+	if time.Since(k.last) < 100*time.Millisecond && int(n) != k.total {
 		return
 	}
 	k.last = time.Now()
-	k.c.status("%s %d/%d", k.label, n, k.total)
+	k.c.progress().Task(k.label, n, int64(k.total), false)
 }
 
 // progressReader reports download progress of a response body.
@@ -93,12 +95,12 @@ type progressReader struct {
 func (p *progressReader) Read(b []byte) (int, error) {
 	n, err := p.r.Read(b)
 	p.n += int64(n)
-	if time.Since(p.last) >= 150*time.Millisecond {
+	if time.Since(p.last) >= 100*time.Millisecond {
 		p.last = time.Now()
 		if p.total > 0 {
-			p.c.status("downloading %s %s / %s", p.label, Size(p.n), Size(p.total))
+			p.c.progress().Task("downloading "+p.label, p.n, p.total, true)
 		} else {
-			p.c.status("downloading %s %s", p.label, Size(p.n))
+			p.c.status("downloading %s, %s so far", p.label, Size(p.n))
 		}
 	}
 	return n, err

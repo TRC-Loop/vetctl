@@ -78,6 +78,7 @@ const (
 	blue    = "\x1b[34m"
 	magenta = "\x1b[35m"
 	cyan    = "\x1b[36m"
+	accent  = "\x1b[38;5;208m" // the vetctl orange
 )
 
 func (s Style) wrap(code, text string) string {
@@ -96,6 +97,9 @@ func (s Style) Green(t string) string {
 func (s Style) Yellow(t string) string { return s.wrap(yellow, t) }
 func (s Style) Cyan(t string) string   { return s.wrap(cyan, t) }
 func (s Style) Blue(t string) string   { return s.wrap(blue, t) }
+
+// Accent uses the vetctl brand orange.
+func (s Style) Accent(t string) string { return s.wrap(accent, t) }
 
 // Severity renders a severity word padded to width, colored.
 func (s Style) Severity(sev finding.Severity, width int) string {

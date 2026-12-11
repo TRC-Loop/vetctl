@@ -86,7 +86,7 @@ type sink struct{ events []scan.Event }
 
 func (s *sink) ModuleStart(int, int, string)    {}
 func (s *sink) Progress(int, int)               {}
-func (s *sink) Status(string)                   {}
+func (s *sink) Status(scan.Status)              {}
 func (s *sink) Event(e scan.Event)              { s.events = append(s.events, e) }
 func (s *sink) ModuleEnd(string, time.Duration) {}
 

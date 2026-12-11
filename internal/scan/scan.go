@@ -196,8 +196,8 @@ type Sink interface {
 	ModuleStart(index, total int, name string)
 	Progress(done, total int)
 	// Status shows what the module is doing right now, such as a download.
-	// It is transient: shown next to the progress bar, never logged.
-	Status(text string)
+	// It is transient: shown on the progress line, never logged.
+	Status(Status)
 	Event(Event)
 	ModuleEnd(name string, dur time.Duration)
 }
@@ -205,9 +205,18 @@ type Sink interface {
 // NopSink discards everything.
 type NopSink struct{}
 
-func (NopSink) ModuleStart(int, int, string)    {}
-func (NopSink) Progress(int, int)               {}
-func (NopSink) Status(string)                   {}
+func (NopSink) ModuleStart(int, int, string) {}
+func (NopSink) Progress(int, int)            {}
+func (NopSink) Status(Status)                {}
+
+// Status is the current activity of a module. With Total > 0 it is a task
+// with its own progress (Done of Total, in bytes when Bytes is set).
+type Status struct {
+	Text        string
+	Done, Total int64
+	Bytes       bool
+}
+
 func (NopSink) Event(Event)                     {}
 func (NopSink) ModuleEnd(string, time.Duration) {}
 
@@ -290,7 +299,13 @@ func (r *Reporter) Warn(format string, args ...any) { r.log(Warn, format, args..
 
 // Status shows what the module is doing right now (empty clears it).
 func (r *Reporter) Status(format string, args ...any) {
-	r.sink.Status(fmt.Sprintf(format, args...))
+	r.sink.Status(Status{Text: fmt.Sprintf(format, args...)})
+}
+
+// Task shows a task with its own progress bar: done of total items, or
+// bytes when bytes is set. A total of 0 shows the text without a bar.
+func (r *Reporter) Task(text string, done, total int64, bytes bool) {
+	r.sink.Status(Status{Text: text, Done: done, Total: total, Bytes: bytes})
 }
 
 // Error records a non-fatal error: the check could not run. Cancellation
@@ -356,6 +371,11 @@ func (e *Engine) Run(ctx context.Context, env *Env) *report.Report {
 			Targets:    env.Opts.Targets,
 		},
 	}
+	if env.Run != nil {
+		orig := env.Run
+		env.Run = &statusRunner{Runner: orig, sink: sink}
+		defer func() { env.Run = orig }()
+	}
 	for i, m := range e.Modules {
 		if ctx.Err() != nil {
 			rep.Errors = append(rep.Errors, report.Error{Message: "scan interrupted: " + ctx.Err().Error()})
@@ -366,7 +386,7 @@ func (e *Engine) Run(ctx context.Context, env *Env) *report.Report {
 		mstart := time.Now()
 		err := runModule(ctx, m, env, r)
 		dur := time.Since(mstart)
-		sink.Status("")
+		sink.Status(Status{})
 		sink.ModuleEnd(m.Name(), dur)
 
 		res := report.Module{Name: m.Name(), DurationMS: dur.Milliseconds()}
