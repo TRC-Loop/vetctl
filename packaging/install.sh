@@ -315,6 +315,14 @@ install -d -m 0755 -o root -g root /etc/vetctl /etc/vetctl/rules.d
 install -d -m 0750 -o vetctl -g vetctl /var/lib/vetctl /var/lib/vetctl/scans /var/cache/vetctl
 ok "Prepared /etc/vetctl, /var/lib/vetctl and /var/cache/vetctl"
 
+if [ -f /etc/vetctl/config.toml ]; then
+	ok "Kept your config ${D}(/etc/vetctl/config.toml)${R}"
+elif "$BIN_DIR/vetctl" config init -q >/dev/null 2>&1; then
+	ok "Wrote a commented config ${D}(/etc/vetctl/config.toml)${R}"
+else
+	info "No config file written; vetctl uses its defaults (create one with: vetctl config init)"
+fi
+
 # -------------------------------------------------------------- schedule ---
 
 step "Scheduling"

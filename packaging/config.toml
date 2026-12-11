@@ -6,7 +6,8 @@
 # Every option is shown with its default value, commented out. vetctl runs
 # fine without this file; uncomment and change only what you need.
 # Durations accept s, m, h, d (days) and w (weeks), e.g. "12h" or "90d".
-# Docs: https://trc-loop.github.io/vetctl/configuration/
+# Check your changes with: vetctl config check
+# Docs: https://trc-loop.github.io/vetctl/reference/configuration/
 
 [general]
 # report_dir = "/var/lib/vetctl/scans"   # one JSON report per scan

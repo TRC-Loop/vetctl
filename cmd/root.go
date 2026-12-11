@@ -210,7 +210,7 @@ reports what changed since the last scan. It never changes the system.`,
 	}
 	add("scan", newScanCmd(a), newWatchCmd(a), newFeedsCmd(a), newCanaryCmd(a))
 	add("findings", newStatusCmd(a), newShowCmd(a), newAcceptCmd(a), newUnacceptCmd(a), newAcceptedCmd(a), newDiffCmd(a), newReportCmd(a), newHistoryCmd(a))
-	add("other", newVersionsCmd(a), newUpdateCmd(a), newVersionCmd(a))
+	add("other", newConfigCmd(a), newVersionsCmd(a), newUpdateCmd(a), newVersionCmd(a))
 	root.SetHelpCommandGroupID("other")
 	root.SetCompletionCommandGroupID("other")
 	addDocsFooter(root)

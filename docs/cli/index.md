@@ -24,6 +24,7 @@ vetctl <command> [arguments] [flags]
 | [`feeds`](feeds.md) | update or inspect cached feeds |
 | [`watch`](watch.md) | run the always-on watcher |
 | [`canary`](canary.md) | create and list canary files |
+| [`config`](config.md) | create or check the config file |
 | [`update`](update.md) | self-update, verified with minisign |
 | [`version`](version.md) | print the version |
 | `completion` | shell completion for bash, zsh, fish, PowerShell |

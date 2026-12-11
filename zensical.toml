@@ -50,6 +50,7 @@ nav = [
     { "feeds" = "cli/feeds.md" },
     { "watch" = "cli/watch.md" },
     { "canary" = "cli/canary.md" },
+    { "config" = "cli/config.md" },
     { "update" = "cli/update.md" },
     { "version" = "cli/version.md" },
   ] },
