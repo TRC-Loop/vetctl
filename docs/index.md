@@ -26,9 +26,9 @@ SPDX-License-Identifier: CC-BY-NC-4.0
 
 !!! warning "Early development"
 
-    vetctl is pre-alpha. These docs describe the design and what is implemented
-    so far. Nothing is released yet, and the CLI, config and report format may
-    still change before the first tagged version.
+    vetctl is in early development (0.x releases). The CLI, config and report
+    format may still change between versions. It only reads your system, so
+    it is safe to try.
 
 ## What you get
 

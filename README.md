@@ -39,10 +39,10 @@ and suspicious activity, checked by one static binary that never changes your sy
 ---
 
 > [!WARNING]
-> **vetctl is in early development.** This README describes the target design.
-> Most modules are still being written, nothing is released yet, and the CLI,
-> config and report format may change before the first tagged version. Do not
-> rely on it to protect production systems yet.
+> **vetctl is in early development** (0.x releases). The CLI, config and report
+> format may still change between versions, and some checks are rough. It only
+> reads your system, so it is safe to try, but do not rely on it alone to
+> protect production systems yet.
 
 ## Why vetctl
 
@@ -161,11 +161,15 @@ Architectures: `amd64`, `arm64`, `armv7`.
 
 ## Installation
 
-Not released yet. The plan:
+```sh
+curl -fsSL https://raw.githubusercontent.com/TRC-Loop/vetctl/main/packaging/install.sh | sudo sh
+```
 
-- a static binary plus an install script that sets up a systemd timer or a cron job, whichever the system has
-- distro packages (`.deb`, `.rpm`, `.apk`, AUR) and `go install`
-- releases signed with [minisign](https://jedisct1.github.io/minisign/), verified by the install script and by `vetctl update`
+The script asks whether to set up a daily scan (systemd timer or cron) and
+whether to create a config file, then shows its plan before changing
+anything. It verifies the download with [minisign](https://jedisct1.github.io/minisign/);
+install minisign first (`apt install minisign`), otherwise it asks whether to
+continue with only a checksum. Update later with `sudo vetctl update`.
 
 Releases are signed with this minisign key:
 
@@ -173,23 +177,18 @@ Releases are signed with this minisign key:
 RWSzGeZE4a/T5iU9Qk9D8KOw8BzfIG0FixoQ/jm/CAxYbaOaqVVpOMap
 ```
 
-To build from source today:
-
-```sh
-git clone https://github.com/TRC-Loop/vetctl.git
-cd vetctl
-go build -o vetctl .
-```
+Packages (`.deb`, `.rpm`, `.apk`), building from source and `go install`:
+see [Install](https://trc-loop.github.io/vetctl/getting-started/install/).
 
 ## Project status
 
 | Area | State |
 |------|-------|
-| Core: config, report schema, scan engine, terminal output | in progress |
-| Modules and the Docker, nginx, Apache and NPM checks | in progress |
-| Watcher, notifications, self-update | planned |
-| Packages and signed releases | planned |
-| Documentation site | planned |
+| Core: config, report schema, scan engine, terminal output | released, 0.x |
+| Modules and the Docker, nginx, Apache and NPM checks | released, being refined |
+| Install script, packages, signed releases, self-update | released |
+| Documentation site | [online](https://trc-loop.github.io/vetctl/) |
+| Watcher and notifications | released, little tested |
 | Web panel for many agents | maybe later |
 
 ## Known limits

@@ -19,9 +19,10 @@
 #   system user "vetctl"                              used after a scan drops root
 #
 # Verification: when minisign is installed the binary's signature is checked
-# against the release key (VETCTL_PUBKEY). Otherwise the SHA-256 checksum
-# from the release is checked, which only protects against corrupted
-# downloads, and a note is printed.
+# against the release key (VETCTL_PUBKEY). Otherwise the installer asks
+# whether to continue with only the SHA-256 checksum from the release, which
+# protects against corrupted downloads but not against a tampered release.
+# Without a terminal it stops there unless --yes is given.
 
 set -eu
 
@@ -34,6 +35,7 @@ BIN_DIR="/usr/local/bin"
 UNINSTALL=0
 PURGE=0
 NO_SCHEDULE=0
+NO_CONFIG=0
 YES=0
 
 # ---------------------------------------------------------------- output ---
@@ -80,7 +82,9 @@ ${B}Options:${R}
   --version X      install release X (default: latest)
   --bin-dir DIR    install the binary into DIR (default: /usr/local/bin)
   --no-schedule    do not set up the daily scan (timer or cron)
-  -y, --yes        do not ask before installing
+  --no-config      do not create /etc/vetctl/config.toml
+  -y, --yes        answer yes to every question (also accepts installing
+                   without a signature check when minisign is missing)
   --uninstall      remove the binary, timer units and cron job
   --purge          with --uninstall: also remove /etc/vetctl, /var/lib/vetctl,
                    /var/cache/vetctl and the vetctl user
@@ -94,20 +98,42 @@ EOF
 	say ""
 }
 
-# Ask a yes/no question. Works with "curl | sh" by reading from the
-# terminal; without one it answers with the default.
+# interactive reports whether questions can be asked. Works with
+# "curl | sh" by reading from the terminal instead of stdin.
+interactive() { { [ -r /dev/tty ] && [ -t 2 ]; } 2>/dev/null; }
+
+# Ask a yes/no question; $2 is the default, y or n (default y). --yes
+# answers yes; without a terminal the default is used.
 confirm() {
+	def="${2:-y}"
 	[ "$YES" -eq 1 ] && return 0
-	if ! { [ -r /dev/tty ] && [ -t 2 ]; } 2>/dev/null; then
-		return 0
+	if ! interactive; then
+		[ "$def" = "y" ]
+		return
 	fi
-	printf '%s %s[Y/n]%s ' "$1" "$D" "$R" >&2
+	if [ "$def" = "y" ]; then
+		printf '%s %s[Y/n]%s ' "$1" "$D" "$R" >&2
+	else
+		printf '%s %s[y/N]%s ' "$1" "$D" "$R" >&2
+	fi
 	answer=""
 	read -r answer </dev/tty || answer=""
 	case "$answer" in
-	"" | y | Y | yes | YES | Yes) return 0 ;;
+	y | Y | yes | YES | Yes) return 0 ;;
+	"") [ "$def" = "y" ] ;;
 	*) return 1 ;;
 	esac
+}
+
+# The package command that installs minisign here, for hints.
+minisign_hint() {
+	if has apt-get; then echo "apt install minisign"
+	elif has dnf; then echo "dnf install minisign  (from EPEL on RHEL)"
+	elif has apk; then echo "apk add minisign"
+	elif has pacman; then echo "pacman -S minisign"
+	elif has zypper; then echo "zypper install minisign"
+	else echo "see https://jedisct1.github.io/minisign/"
+	fi
 }
 
 # ------------------------------------------------------------- arguments ---
@@ -119,6 +145,7 @@ while [ $# -gt 0 ]; do
 	--bin-dir) [ $# -ge 2 ] || die "--bin-dir needs a value" "Example: --bin-dir /usr/bin"; BIN_DIR="$2"; shift 2 ;;
 	--bin-dir=*) BIN_DIR="${1#--bin-dir=}"; shift ;;
 	--no-schedule) NO_SCHEDULE=1; shift ;;
+	--no-config) NO_CONFIG=1; shift ;;
 	-y | --yes) YES=1; shift ;;
 	--uninstall) UNINSTALL=1; shift ;;
 	--purge) PURGE=1; shift ;;
@@ -218,16 +245,62 @@ if [ -x "$BIN_DIR/vetctl" ]; then
 	CURRENT="$("$BIN_DIR/vetctl" version 2>/dev/null | head -n 1 || true)"
 fi
 
+# ------------------------------------------------------------- questions ---
+
+interactive && [ "$YES" -eq 0 ] && say "  A few questions first ${D}(Enter picks the capitalised answer)${R}:" && say ""
+
+if [ -n "$SCHED" ]; then
+	confirm "  Run a daily scan automatically ($SCHED)?" || SCHED=""
+fi
+
+MAKE_CONFIG=0
+if [ "$NO_CONFIG" -eq 0 ] && [ ! -f /etc/vetctl/config.toml ]; then
+	confirm "  Create /etc/vetctl/config.toml with every option explained? (vetctl also runs without one)" && MAKE_CONFIG=1
+fi
+
+# Without minisign only the checksum can be checked. It comes from the same
+# place as the binary, so it catches broken downloads, not a tampered release.
+VERIFY="signature"
+if ! has minisign || [ -z "$PUBKEY" ]; then
+	VERIFY="checksum"
+	say ""
+	note "minisign is not installed, so the release signature cannot be checked."
+	info "Only the SHA-256 checksum would be checked. That catches a broken download,"
+	info "but not a release that was tampered with. To check the signature, install"
+	info "minisign first: ${B}$(minisign_hint)${R}"
+	if ! confirm "  Continue with the checksum only?" n; then
+		say ""
+		if interactive || [ "$YES" -eq 1 ]; then
+			say "  Nothing was changed. Install minisign and run the installer again."
+		else
+			say "  Nothing was changed. Without a terminal to ask, the installer stops here."
+			say "  Install minisign (${B}$(minisign_hint)${R}), or pass ${B}--yes${R} to accept the checksum only."
+		fi
+		say ""
+		exit 1
+	fi
+fi
+say ""
+
 say "  This will:"
-say "    ${D}1.${R} download $WHAT for ${B}linux/$ARCH${R} and verify it"
+if [ "$VERIFY" = "signature" ]; then
+	say "    ${D}1.${R} download $WHAT for ${B}linux/$ARCH${R} and check its signature"
+else
+	say "    ${D}1.${R} download $WHAT for ${B}linux/$ARCH${R} and check its checksum"
+fi
 if [ "$UPGRADE" -eq 1 ]; then
 	say "    ${D}2.${R} replace ${B}$BIN_DIR/vetctl${R} ${D}(${CURRENT:-installed})${R}"
 else
 	say "    ${D}2.${R} install it to ${B}$BIN_DIR/vetctl${R}"
 fi
 say "    ${D}3.${R} create the ${B}vetctl${R} system user and its directories"
+n=4
+if [ "$MAKE_CONFIG" -eq 1 ]; then
+	say "    ${D}$n.${R} write ${B}/etc/vetctl/config.toml${R}"
+	n=$((n + 1))
+fi
 if [ -n "$SCHED" ]; then
-	say "    ${D}4.${R} set up $SCHED"
+	say "    ${D}$n.${R} set up $SCHED"
 fi
 say ""
 say "  ${D}vetctl only reads your system. It never changes or fixes anything on its own.${R}"
@@ -258,7 +331,7 @@ fetch "$BASE/$ASSET" "$TMP/vetctl" ||
 size="$(wc -c <"$TMP/vetctl" | awk '{ printf "%.1f MB", $1 / 1048576 }')"
 ok "Downloaded $ASSET ${D}($size)${R}"
 
-if has minisign && [ -n "$PUBKEY" ]; then
+if [ "$VERIFY" = "signature" ]; then
 	fetch "$BASE/$ASSET.minisig" "$TMP/vetctl.minisig" ||
 		die "Could not download the signature for $ASSET."
 	minisign -Vm "$TMP/vetctl" -x "$TMP/vetctl.minisig" -P "$PUBKEY" >/dev/null 2>&1 ||
@@ -279,8 +352,7 @@ else
 	fi
 	[ "$want" = "$got" ] ||
 		die "The checksum does not match. Nothing was installed." "The download was corrupted or changed. Please try again."
-	ok "Checksum verified"
-	note "Tip: install minisign to also check the release signature."
+	ok "Checksum verified ${D}(signature not checked, minisign is not installed)${R}"
 fi
 
 # --------------------------------------------------------------- install ---
@@ -317,7 +389,7 @@ ok "Prepared /etc/vetctl, /var/lib/vetctl and /var/cache/vetctl"
 
 if [ -f /etc/vetctl/config.toml ]; then
 	ok "Kept your config ${D}(/etc/vetctl/config.toml)${R}"
-elif ! confirm "  Create a config file with every option and an explanation? (vetctl also runs without one)"; then
+elif [ "$MAKE_CONFIG" -eq 0 ]; then
 	info "No config file; vetctl uses its defaults. Create one later with: sudo vetctl config init"
 elif "$BIN_DIR/vetctl" config init -q >/dev/null 2>&1; then
 	ok "Wrote the config ${D}(/etc/vetctl/config.toml)${R}"
@@ -330,6 +402,8 @@ fi
 step "Scheduling"
 if [ "$NO_SCHEDULE" -eq 1 ]; then
 	info "Skipped, as asked (--no-schedule)"
+elif [ -z "$SCHED" ] && { has_systemd || [ -d /etc/cron.d ] || [ -d /etc/periodic/daily ]; }; then
+	info "Skipped, as you chose. Run the installer again to set it up later."
 elif has_systemd; then
 	cat >/etc/systemd/system/vetctl-scan.service <<EOF
 # Installed by vetctl install.sh
