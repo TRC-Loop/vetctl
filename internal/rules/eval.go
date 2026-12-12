@@ -143,9 +143,6 @@ func ToFinding(rule Rule, res Result) finding.Finding {
 	if res.Value != "" {
 		f.Evidence["value"] = res.Value
 	}
-	if len(rule.Fix) > 0 || rule.FixDiff != "" || rule.FixNote != "" {
-		f.Fix = &finding.Fix{Commands: rule.Fix, Diff: rule.FixDiff, Note: rule.FixNote}
-	}
 	return f
 }
 

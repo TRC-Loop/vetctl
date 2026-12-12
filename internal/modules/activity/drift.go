@@ -134,10 +134,6 @@ func (d *drift) users() {
 			Check: "drift.user", Subject: u.Name, Severity: sev,
 			Title:  fmt.Sprintf("new user %s (UID %d, shell %s)", u.Name, u.UID, u.Shell),
 			Detail: fmt.Sprintf("The account %s was added since the last scan (home %s, shell %s). Package installs create system accounts; a new login account deserves a look.", u.Name, u.Home, u.Shell),
-			Fix: &finding.Fix{
-				Note:     "If you did not create this account, lock it and check how it appeared.",
-				Commands: []string{"getent passwd " + u.Name, "lastlog -u " + u.Name, "passwd -l " + u.Name},
-			},
 		})
 	}
 }
@@ -160,7 +156,6 @@ func (d *drift) suid(ctx context.Context) {
 				Check: "suid.location", Subject: e.Path, Severity: finding.High,
 				Title:  fmt.Sprintf("SUID/SGID binary in %s: %s", path.Dir(e.Path), e.Path),
 				Detail: fmt.Sprintf("%s has the setuid or setgid bit (mode %s, owner UID %d) and lives in a temporary or home directory. Attackers drop SUID shells in such places to regain root.", e.Path, e.Mode, e.UID),
-				Fix:    &finding.Fix{Commands: []string{"ls -l " + e.Path, "chmod u-s,g-s " + e.Path}},
 			})
 		}
 	}
@@ -185,7 +180,6 @@ func (d *drift) suid(ctx context.Context) {
 			Check: "drift.suid", Subject: p, Severity: sev,
 			Title:  "new SUID/SGID binary " + p,
 			Detail: detail,
-			Fix:    &finding.Fix{Note: "If it is not expected, remove the bit and find out how it was set.", Commands: []string{"ls -l " + p, "chmod u-s,g-s " + p}},
 		})
 	}
 }
@@ -250,7 +244,6 @@ func (d *drift) cron() {
 			Check: check, Subject: p, Severity: finding.Medium,
 			Title:  title,
 			Detail: fmt.Sprintf("%s was added or changed since the last scan. Cron is a common way to make malware persistent.", p),
-			Fix:    &finding.Fix{Note: "Review the file and remove entries you do not recognize.", Commands: []string{"cat " + p}},
 		})
 	}
 }
@@ -318,10 +311,6 @@ func (d *drift) units(ctx context.Context) {
 			Check: "drift.unit", Subject: p, Severity: finding.Medium,
 			Title:  "new systemd unit " + unit,
 			Detail: fmt.Sprintf("%s was added or enabled since the last scan and does not come from a package. Malware often installs a service to survive reboots.", p),
-			Fix: &finding.Fix{
-				Note:     "Check what the unit runs. If it is not yours, stop, disable and remove it.",
-				Commands: []string{"systemctl cat " + unit, "systemctl disable --now " + unit},
-			},
 		})
 	}
 }
@@ -432,12 +421,8 @@ func (d *drift) keys() {
 		}
 		d.r.Find(finding.Finding{
 			Check: "drift.authorized_key", Subject: s, Severity: finding.High,
-			Title:  fmt.Sprintf("new SSH key for %s (%s)", l.user, comment),
-			Detail: fmt.Sprintf("A key with fingerprint %s was added to %s since the last scan. Attackers add their own key to keep access.", fp, l.file),
-			Fix: &finding.Fix{
-				Note:     "If you did not add this key, remove the line and rotate credentials.",
-				Commands: []string{"ssh-keygen -lf " + l.file},
-			},
+			Title:    fmt.Sprintf("new SSH key for %s (%s)", l.user, comment),
+			Detail:   fmt.Sprintf("A key with fingerprint %s was added to %s since the last scan. Attackers add their own key to keep access.", fp, l.file),
 			Evidence: map[string]any{"user": l.user, "file": l.file, "fingerprint": fp},
 		})
 	}
@@ -463,7 +448,6 @@ func (d *drift) ports(snap *procfs.Snapshot) {
 			Check: "drift.port", Subject: fields[0], Severity: finding.Medium,
 			Title:  fmt.Sprintf("new public port %s (%s)", fields[0], fields[1]),
 			Detail: fmt.Sprintf("%s started listening on %s on a public address since the last scan.", fields[1], fields[0]),
-			Fix:    &finding.Fix{Commands: []string{"ss -tulpn"}},
 		})
 	}
 }

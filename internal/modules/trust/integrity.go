@@ -201,20 +201,6 @@ func checkIntegrity(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 		r.Pass("integrity.files", "package files match the package database ("+tool+")")
 		return
 	}
-	fix := &finding.Fix{
-		Note: "Find the owning package and reinstall it, then work out how the file was changed. " +
-			"An unexplained change to a binary can mean a compromise: compare with a known good system first.",
-	}
-	switch env.Host.OS.Family {
-	case host.FamilyDebian:
-		fix.Commands = []string{"dpkg -S <file>", "apt install --reinstall <package>"}
-	case host.FamilyRHEL:
-		fix.Commands = []string{"rpm -qf <file>", "dnf reinstall <package>"}
-	case host.FamilyArch:
-		fix.Commands = []string{"pacman -Qo <file>", "pacman -S <package>"}
-	case host.FamilyAlpine:
-		fix.Commands = []string{"apk info --who-owns <file>", "apk fix <package>"}
-	}
 	// Report binaries one by one (each is worth an alert), unless there are
 	// so many that a package was probably upgraded outside the package manager.
 	const perFileLimit = 25
@@ -232,7 +218,6 @@ func checkIntegrity(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 				Title:    fmt.Sprintf("package file %s: %s differs from package", c.Path, c.Reason),
 				Detail: fmt.Sprintf("%s reports that %s (%s) no longer matches the installed package. "+
 					"Executables and libraries should never change outside the package manager.", tool, c.Path, c.Reason),
-				Fix:      fix,
 				Evidence: map[string]any{"tool": tool, "reason": c.Reason, "package": c.Package},
 			})
 		}
@@ -243,7 +228,6 @@ func checkIntegrity(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 			Severity: finding.High,
 			Title:    fmt.Sprintf("%d package binaries and libraries differ from their packages", len(bin)),
 			Detail:   fmt.Sprintf("%s reports %d changed or missing files in binary and library directories.", tool, len(bin)),
-			Fix:      fix,
 			Evidence: map[string]any{"tool": tool, "files": limitChanges(bin, 200)},
 		})
 	}
@@ -257,7 +241,6 @@ func checkIntegrity(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 			Severity: finding.Low,
 			Title:    fmt.Sprintf("%d other package files differ from their packages", len(other)),
 			Detail:   fmt.Sprintf("%s reports changed files outside binary, library and configuration directories.", tool),
-			Fix:      fix,
 			Evidence: map[string]any{"tool": tool, "files": limitChanges(other, 200)},
 		})
 	}

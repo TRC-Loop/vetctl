@@ -95,14 +95,6 @@ func checkDockerPorts(env *scan.Env, r *scan.Reporter, ds *docker.Snapshot, fw f
 			if addr == "" {
 				addr = "0.0.0.0"
 			}
-			composeLine := fmt.Sprintf("127.0.0.1:%d:%d", b.hostPort, b.ctPort)
-			fix := &finding.Fix{
-				Note: "Publish the port on 127.0.0.1 only and put a reverse proxy in front, or filter it in the DOCKER-USER chain, which Docker evaluates before its own rules.",
-				Diff: fmt.Sprintf(" ports:\n-  - \"%d:%d\"\n+  - \"%s\"", b.hostPort, b.ctPort, composeLine),
-				Commands: []string{
-					fmt.Sprintf("iptables -I DOCKER-USER -p %s --dport %d ! -s 127.0.0.1 -j DROP", b.proto, b.ctPort),
-				},
-			}
 			what := ""
 			if sensitive {
 				what = " (" + desc + ")"
@@ -119,7 +111,6 @@ func checkDockerPorts(env *scan.Env, r *scan.Reporter, ds *docker.Snapshot, fw f
 					Title:    fmt.Sprintf("docker: port %d published, bypasses %s", b.hostPort, fw.FirewallName()),
 					Detail: fmt.Sprintf("Container %s (%s) publishes %s port %d on %s%s. %s is active, but Docker adds iptables rules that are evaluated before %s's, so the port is reachable from the internet regardless of %s rules.",
 						name, c.Config.Image, strings.ToUpper(b.proto), b.hostPort, addr, what, fw.FirewallName(), fw.FirewallName(), fw.FirewallName()),
-					Fix:        fix,
 					References: []string{"https://docs.docker.com/engine/network/packet-filtering-firewalls/"},
 					Evidence:   map[string]any{"container": name, "image": c.Config.Image, "host_ip": addr, "host_port": b.hostPort, "container_port": b.ctPort},
 				})
@@ -136,7 +127,6 @@ func checkDockerPorts(env *scan.Env, r *scan.Reporter, ds *docker.Snapshot, fw f
 				Title:    fmt.Sprintf("docker: %s publishes port %d on all interfaces%s", name, b.hostPort, what),
 				Detail: fmt.Sprintf("Container %s (%s) publishes %s port %d on %s, reachable from other hosts. No active host firewall was found.",
 					name, c.Config.Image, strings.ToUpper(b.proto), b.hostPort, addr),
-				Fix:      fix,
 				Evidence: map[string]any{"container": name, "image": c.Config.Image, "host_ip": addr, "host_port": b.hostPort, "container_port": b.ctPort},
 			})
 		}

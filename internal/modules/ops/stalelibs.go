@@ -78,7 +78,6 @@ func unitFromCgroup(cg string) (unit string, container bool) {
 
 type staleGroup struct {
 	key  string // unit or "comm"
-	unit string
 	pids []int
 	libs []string
 }
@@ -125,11 +124,11 @@ func checkStaleLibs(env *scan.Env, r *scan.Reporter) {
 			key = comm
 		}
 		if pid == 1 {
-			key, unit = "init", ""
+			key = "init"
 		}
 		g := groups[key]
 		if g == nil {
-			g = &staleGroup{key: key, unit: unit}
+			g = &staleGroup{key: key}
 			groups[key] = g
 		}
 		g.pids = append(g.pids, pid)
@@ -163,16 +162,6 @@ func checkStaleLibs(env *scan.Env, r *scan.Reporter) {
 		if len(shown) > 5 {
 			shown = append(append([]string{}, shown[:5]...), fmt.Sprintf("%d more", len(names)-5))
 		}
-		fix := &finding.Fix{}
-		switch {
-		case g.key == "init":
-			fix.Commands = []string{"systemctl daemon-reexec"}
-			fix.Note = "PID 1 uses old libraries; re-executing systemd (or a reboot) loads the new ones."
-		case g.unit != "":
-			fix.Commands = []string{"systemctl restart " + g.unit}
-		default:
-			fix.Note = fmt.Sprintf("Restart the %s process(es) (PID %s), or log out and back in for session processes.", g.key, joinInts(g.pids))
-		}
 		r.Find(finding.Finding{
 			Check: "restart.stale_libs", Subject: g.key, Severity: finding.Medium,
 			Title:  fmt.Sprintf("%s still uses deleted libraries (%s)", g.key, strings.Join(shown, ", ")),
@@ -181,15 +170,6 @@ func checkStaleLibs(env *scan.Env, r *scan.Reporter) {
 				"pids":      g.pids,
 				"libraries": g.libs,
 			},
-			Fix: fix,
 		})
 	}
-}
-
-func joinInts(v []int) string {
-	s := make([]string, len(v))
-	for i, n := range v {
-		s[i] = strconv.Itoa(n)
-	}
-	return strings.Join(s, ", ")
 }

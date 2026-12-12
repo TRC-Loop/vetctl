@@ -43,7 +43,7 @@ func TestApacheParseAndAnalyze(t *testing.T) {
 		t.Fatalf("vhosts = %d", n)
 	}
 	certs := map[string][]byte{"/etc/ssl/shop.pem": selfSigned(t, testNow.Add(-24*time.Hour))}
-	in := apacheInstance{Label: "host", Ctl: "apache2ctl", Config: cfg, ReadFile: func(p string) ([]byte, error) {
+	in := apacheInstance{Label: "host", Config: cfg, ReadFile: func(p string) ([]byte, error) {
 		if b, ok := certs[p]; ok {
 			return b, nil
 		}

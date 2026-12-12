@@ -96,9 +96,9 @@ risks applied. Reads local files only; it does not scan.`,
 func newShowCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <id>",
-		Short: "Show details and the fix for one finding",
+		Short: "Show details for one finding",
 		Long: `Show everything about one finding from the last scan: description,
-evidence, references and the fix command or config diff. A unique ID prefix
+evidence and references. A unique ID prefix
 of at least 3 characters is enough.`,
 		Example: `  vetctl show a3f9c1
   vetctl show a3f               # unique prefix
@@ -137,15 +137,15 @@ func (a *app) completeIDs(*cobra.Command, []string, string) ([]string, cobra.She
 }
 
 func newReportCmd(a *app) *cobra.Command {
-	var fix, allFindings bool
+	var allFindings bool
 	c := &cobra.Command{
 		Use:   "report [scan]",
 		Short: "Print a full scan report",
 		Long: `Print the full report of the last scan, or of the scan named by its ID
 (see vetctl history) or file path. Use --json for the raw, versioned report
-(schema 1).`,
+(schema 2).`,
 		Example: `  vetctl report
-  vetctl report 2026-12-11T17-44-04 --fix
+  vetctl report 2026-12-11T17-44-04 --all-findings
   vetctl report --json > scan.json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -193,7 +193,7 @@ func newReportCmd(a *app) *cobra.Command {
 				fmt.Fprintf(a.stdout, "  %s %s %s\n", ui.Pad(m.Name, 8), ui.Pad(ui.Duration(time.Duration(m.DurationMS)*time.Millisecond), 7), state)
 			}
 			fmt.Fprintln(a.stdout)
-			ui.Findings(a.stdout, s, rep.Findings, rep.Passed, ui.ListOptions{Fix: fix, AllFindings: allFindings, ShowIDs: true, Accepted: true})
+			ui.Findings(a.stdout, s, rep.Findings, rep.Passed, ui.ListOptions{AllFindings: allFindings, ShowIDs: true, Accepted: true})
 			if len(rep.Errors) > 0 {
 				fmt.Fprintln(a.stdout, s.Bold("Errors"))
 				for _, e := range rep.Errors {
@@ -205,7 +205,6 @@ func newReportCmd(a *app) *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&fix, "fix", false, "show fixes under each finding")
 	c.Flags().BoolVar(&allFindings, "all-findings", false, "also list passed checks")
 	return c
 }

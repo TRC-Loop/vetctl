@@ -15,13 +15,13 @@ vetctl report [scan] [flags]
 
 Print the full report of the last scan, or of the scan named by its ID
 (see vetctl history) or file path. Use --json for the raw, versioned report
-(schema 1).
+(schema 2).
 
 ## Examples
 
 ```sh
 vetctl report
-vetctl report 2026-12-11T17-44-04 --fix
+vetctl report 2026-12-11T17-44-04 --all-findings
 vetctl report --json > scan.json
 ```
 
@@ -30,6 +30,5 @@ vetctl report --json > scan.json
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--all-findings` |  | also list passed checks |
-| `--fix` |  | show fixes under each finding |
 
 Global flags such as `--json`, `--config` and `--quiet` are listed in the [CLI overview](index.md#global-flags).

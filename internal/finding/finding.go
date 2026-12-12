@@ -64,18 +64,6 @@ func (s Severity) Raise(n int) Severity {
 	return max(min(s+Severity(n), Critical), Low)
 }
 
-// Fix describes how to remediate a finding.
-type Fix struct {
-	Commands []string `json:"commands,omitempty"`
-	Diff     string   `json:"diff,omitempty"`
-	Note     string   `json:"note,omitempty"`
-}
-
-// Empty reports whether the fix carries no information.
-func (f *Fix) Empty() bool {
-	return f == nil || (len(f.Commands) == 0 && f.Diff == "" && f.Note == "")
-}
-
 // Acceptance records that a finding's risk has been accepted.
 type Acceptance struct {
 	Reason  string     `json:"reason"`
@@ -93,7 +81,6 @@ type Finding struct {
 	Severity   Severity       `json:"severity"`
 	Title      string         `json:"title"`
 	Detail     string         `json:"detail,omitempty"`
-	Fix        *Fix           `json:"fix,omitempty"`
 	References []string       `json:"references,omitempty"`
 	Tags       []string       `json:"tags,omitempty"`
 	Evidence   map[string]any `json:"evidence,omitempty"`

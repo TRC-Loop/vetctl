@@ -17,7 +17,6 @@ module      = "config"
 title       = "sshd: AllowGroups is not set"
 severity    = "medium"
 description = "Only members of the ssh-users group should be able to log in."
-fix         = ["echo 'AllowGroups ssh-users' | sudo tee /etc/ssh/sshd_config.d/50-groups.conf", "sudo systemctl reload ssh"]
 references  = ["https://man.openbsd.org/sshd_config#AllowGroups"]
 
 [rule.sshd]
@@ -45,7 +44,6 @@ expect = ["0"]
 | `title` | yes | shown in the findings list |
 | `severity` | yes | `low`, `medium`, `high` or `critical` |
 | `description` | no | shown by `vetctl show` |
-| `fix`, `fix_diff` | no | fix commands or a config diff |
 | `references` | no | links |
 | `families` | no | only on `debian`, `rhel`, `alpine` or `arch` hosts |
 

@@ -165,7 +165,7 @@ risky logins, exposed secrets, failing disks and suspicious activity, and
 reports what changed since the last scan. It never changes the system.`,
 		Example: `  sudo vetctl scan              # run a scan now
   vetctl status                 # what is open right now
-  vetctl show a3f9c1            # details and fix for one finding`,
+  vetctl show a3f9c1            # details for one finding`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       buildinfo.Version,

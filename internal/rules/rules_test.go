@@ -32,7 +32,7 @@ func TestBuiltinRulesValid(t *testing.T) {
 			t.Errorf("duplicate id %s", r.ID)
 		}
 		seen[r.ID] = true
-		for _, s := range []string{r.Title, r.Finding, r.Description, r.FixNote} {
+		for _, s := range []string{r.Title, r.Finding, r.Description} {
 			if strings.ContainsAny(s, string([]rune{0x2013, 0x2014})) {
 				t.Errorf("%s: contains an en or em dash", r.ID)
 			}

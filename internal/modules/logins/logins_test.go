@@ -74,15 +74,12 @@ func TestJournaldFirstScan(t *testing.T) {
 	)
 	run := sysx.NewFake()
 	run.Set("journalctl "+strings.Join(journalArgs("", now.Add(-firstWindow)), " "), strings.Join(lines, "\n")+"\n")
-	run.Commands["fail2ban-client"] = true
 	env := &scan.Env{FS: sysx.FS{Root: t.TempDir()}, Run: run, Host: host.Info{Systemd: true}}
 	rep := runModule(t, env)
 	got := bySubject(rep)
 
 	if f, ok := got["burst-success:1.2.3.4"]; !ok || f.Severity != finding.Critical {
 		t.Errorf("missing critical burst-success: %+v", got)
-	} else if !strings.Contains(strings.Join(f.Fix.Commands, " "), "fail2ban-client set sshd banip 1.2.3.4") {
-		t.Errorf("fix = %+v", f.Fix)
 	}
 	if _, ok := got["burst:7.7.7.7"]; ok {
 		t.Error("3 failures must not be a burst")

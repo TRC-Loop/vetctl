@@ -75,10 +75,6 @@ func (t *loginTracker) line(msg string, at time.Time) []finding.Finding {
 			Check: "login.brute_force_success", Subject: user + " " + ip, Severity: finding.Critical,
 			Title:  fmt.Sprintf("login as %s from %s after %d failed attempts", user, ip, recent),
 			Detail: fmt.Sprintf("%s logged in as %s via %s right after %d failed attempts from the same address within %s. A brute force attack may have succeeded.", ip, user, method, recent, window),
-			Fix: &finding.Fix{
-				Note:     "If this was not you, kill the session, lock the account and rotate its credentials.",
-				Commands: []string{"who -a", "pkill -KILL -u " + user, "passwd -l " + user},
-			},
 		})
 	}
 	if user == "root" {
@@ -86,10 +82,6 @@ func (t *loginTracker) line(msg string, at time.Time) []finding.Finding {
 			Check: "login.root", Subject: ip, Severity: finding.High,
 			Title:  fmt.Sprintf("root logged in via SSH from %s", ip),
 			Detail: fmt.Sprintf("root logged in from %s using %s at %s. Direct root logins make every session fully privileged and hide who did what.", ip, method, at.Format(time.RFC3339)),
-			Fix: &finding.Fix{
-				Note: "Log in as a normal user and use sudo; disable root login in sshd_config.",
-				Diff: "-PermitRootLogin yes\n+PermitRootLogin no",
-			},
 		})
 	}
 	if config.InHours(at.Local(), t.from, t.to) {
@@ -139,10 +131,6 @@ func (t *loginTracker) failure(ip, user string, at time.Time, window time.Durati
 		Check: "login.failed_burst", Subject: ip, Severity: finding.High,
 		Title:  fmt.Sprintf("%d failed SSH logins from %s within %s", burst, ip, window),
 		Detail: fmt.Sprintf("%s failed to log in %d times within %s (last user tried: %s). vetctl does not block addresses itself.", ip, burst, window, user),
-		Fix: &finding.Fix{
-			Note:     "Block the address with CrowdSec or fail2ban, and make sure password authentication is disabled.",
-			Commands: []string{"cscli decisions add --ip " + ip, "fail2ban-client set sshd banip " + ip},
-		},
 	}}
 }
 

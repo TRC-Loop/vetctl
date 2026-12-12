@@ -141,21 +141,16 @@ func checkTLS(ctx context.Context, env *scan.Env, r *scan.Reporter, listen []lis
 				Severity: finding.Low,
 				Title:    fmt.Sprintf("TLS: self-signed certificate on public port %d", res.port),
 				Detail:   fmt.Sprintf("The certificate on port %d (%s) is self-signed. Clients cannot verify it, which trains users to click through warnings.", res.port, certName(res.cert)),
-				Fix:      &finding.Fix{Note: "Use a certificate from a public CA, for example Let's Encrypt via certbot.", Commands: []string{"certbot --nginx", "certbot --apache"}},
 			})
 		}
 		r.AddTotal(2)
 		if len(res.old) > 0 {
 			r.Find(finding.Finding{
-				Check:    "tls.old_protocol",
-				Subject:  fmt.Sprintf("port/%d", res.port),
-				Severity: finding.Medium,
-				Title:    fmt.Sprintf("TLS: port %d accepts %s", res.port, strings.Join(res.old, " and ")),
-				Detail:   fmt.Sprintf("%s on port %d accepts %s. These protocol versions are deprecated (RFC 8996) and have known weaknesses.", orUnknown(res.process), res.port, strings.Join(res.old, " and ")),
-				Fix: &finding.Fix{
-					Note: "Allow only TLS 1.2 and 1.3.",
-					Diff: "# nginx\n-ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3;\n+ssl_protocols TLSv1.2 TLSv1.3;\n# Apache\n-SSLProtocol all\n+SSLProtocol -all +TLSv1.2 +TLSv1.3",
-				},
+				Check:      "tls.old_protocol",
+				Subject:    fmt.Sprintf("port/%d", res.port),
+				Severity:   finding.Medium,
+				Title:      fmt.Sprintf("TLS: port %d accepts %s", res.port, strings.Join(res.old, " and ")),
+				Detail:     fmt.Sprintf("%s on port %d accepts %s. These protocol versions are deprecated (RFC 8996) and have known weaknesses.", orUnknown(res.process), res.port, strings.Join(res.old, " and ")),
 				References: []string{"https://datatracker.ietf.org/doc/html/rfc8996", "https://ssl-config.mozilla.org/"},
 			})
 		} else {
@@ -168,7 +163,6 @@ func checkTLS(ctx context.Context, env *scan.Env, r *scan.Reporter, listen []lis
 				Severity:   finding.Medium,
 				Title:      fmt.Sprintf("TLS: port %d accepts weak cipher %s", res.port, res.weak),
 				Detail:     fmt.Sprintf("Port %d negotiated %s when offered only insecure cipher suites (3DES, RC4 or CBC with SHA-1 and RSA key exchange).", res.port, res.weak),
-				Fix:        &finding.Fix{Note: "Use the Mozilla \"intermediate\" cipher list.", Commands: []string{"open https://ssl-config.mozilla.org/"}},
 				References: []string{"https://ssl-config.mozilla.org/"},
 			})
 		} else {
@@ -204,10 +198,6 @@ func reportCert(r *scan.Reporter, c *x509.Certificate, now time.Time, warnDays i
 	name := certName(c)
 	left := c.NotAfter.Sub(now)
 	days := int(left.Hours() / 24)
-	fix := &finding.Fix{
-		Note:     "Renew the certificate and reload the service. For Let's Encrypt, check why automatic renewal failed.",
-		Commands: []string{"certbot renew", "systemctl list-timers 'certbot*'", "journalctl -u certbot --since -7d"},
-	}
 	ev := map[string]any{"subject": name, "issuer": c.Issuer.CommonName, "not_after": c.NotAfter.Format(time.RFC3339)}
 	switch {
 	case left <= 0:
@@ -219,7 +209,6 @@ func reportCert(r *scan.Reporter, c *x509.Certificate, now time.Time, warnDays i
 			Check: "tls.cert_expiry", Subject: subject, Severity: sev,
 			Title:    fmt.Sprintf("TLS: certificate for %s on %s expired %s", name, where, c.NotAfter.Format("2006-01-02")),
 			Detail:   fmt.Sprintf("The certificate for %s (%s) expired on %s. Clients will refuse to connect.", name, where, c.NotAfter.Format("2006-01-02")),
-			Fix:      fix,
 			Evidence: ev,
 		})
 	case days < warnDays:
@@ -231,7 +220,6 @@ func reportCert(r *scan.Reporter, c *x509.Certificate, now time.Time, warnDays i
 			Check: "tls.cert_expiry", Subject: subject, Severity: sev,
 			Title:    fmt.Sprintf("TLS: certificate for %s on %s expires in %d days", name, where, days),
 			Detail:   fmt.Sprintf("The certificate for %s (%s) expires on %s. Let's Encrypt renews 30 days before expiry, so a certificate this close to expiry usually means renewal is failing.", name, where, c.NotAfter.Format("2006-01-02")),
-			Fix:      fix,
 			Evidence: ev,
 		})
 	default:

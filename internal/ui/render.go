@@ -15,7 +15,6 @@ import (
 
 // ListOptions control the final list.
 type ListOptions struct {
-	Fix         bool // show fix commands inline
 	AllFindings bool // also list passed checks
 	ShowIDs     bool
 	Accepted    bool // include accepted findings
@@ -44,9 +43,6 @@ func Findings(w io.Writer, s Style, fs []finding.Finding, passed []finding.Check
 			title += s.Dim(" (accepted: " + f.Accepted.Reason + ")")
 		}
 		fmt.Fprintf(w, "  %s%s %s %s\n", id, Pad(f.Module, 8), s.Severity(f.Severity, 8), title)
-		if o.Fix && !f.Fix.Empty() {
-			writeFix(w, s, f.Fix, "      ")
-		}
 	}
 	if o.AllFindings && len(passed) > 0 {
 		fmt.Fprintln(w)
@@ -60,28 +56,6 @@ func Findings(w io.Writer, s Style, fs []finding.Finding, passed []finding.Check
 		}
 	}
 	fmt.Fprintln(w)
-}
-
-func writeFix(w io.Writer, s Style, f *finding.Fix, indent string) {
-	if f.Note != "" {
-		for line := range strings.SplitSeq(f.Note, "\n") {
-			fmt.Fprintln(w, indent+s.Dim(line))
-		}
-	}
-	for _, c := range f.Commands {
-		fmt.Fprintln(w, indent+s.Green("$ ")+c)
-	}
-	if f.Diff != "" {
-		for line := range strings.SplitSeq(strings.TrimRight(f.Diff, "\n"), "\n") {
-			switch {
-			case strings.HasPrefix(line, "+"):
-				line = s.Green(line)
-			case strings.HasPrefix(line, "-"):
-				line = s.Red(line)
-			}
-			fmt.Fprintln(w, indent+line)
-		}
-	}
 }
 
 // CountsLine renders "1 critical, 2 high, 1 medium, 1 low (79 passed)".
@@ -141,7 +115,7 @@ func Duration(d time.Duration) string {
 	return fmt.Sprintf("%dm%02ds", int(d.Minutes()), int(d.Seconds())%60)
 }
 
-// Detail writes everything about one finding, including the fix.
+// Detail writes everything about one finding.
 func Detail(w io.Writer, s Style, f finding.Finding) {
 	fmt.Fprintf(w, "%s %s\n", s.Severity(f.Severity, 0), s.Bold(f.Title))
 	fmt.Fprintf(w, "  ID       %s\n", f.ID)
@@ -172,13 +146,6 @@ func Detail(w io.Writer, s Style, f finding.Finding) {
 		for _, k := range sortedKeys(f.Evidence) {
 			fmt.Fprintf(w, "  %s: %v\n", k, f.Evidence[k])
 		}
-	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, s.Bold("Fix"))
-	if f.Fix.Empty() {
-		fmt.Fprintln(w, "  No automatic fix suggestion. See the references below.")
-	} else {
-		writeFix(w, s, f.Fix, "  ")
 	}
 	if len(f.References) > 0 {
 		fmt.Fprintln(w)

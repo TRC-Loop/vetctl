@@ -105,18 +105,12 @@ func TestOps(t *testing.T) {
 	if strings.Contains(got, "libz") || strings.Contains(got, "memfd") || strings.Contains(got, "LC_CTYPE") {
 		t.Errorf("unexpected stale lib:\n%s", got)
 	}
-	var nginx *string
 	for _, fd := range rep.Findings {
 		if fd.Check == "restart.stale_libs" {
-			s := strings.Join(fd.Fix.Commands, " ")
-			nginx = &s
 			if pids := fd.Evidence["pids"].([]int); len(pids) != 2 {
 				t.Errorf("pids = %v", pids)
 			}
 		}
-	}
-	if nginx == nil || *nginx != "systemctl restart nginx.service" {
-		t.Errorf("fix = %v", nginx)
 	}
 	passed := ""
 	for _, p := range rep.Passed {

@@ -224,22 +224,6 @@ func ArchAffected(is feeds.ArchIssue, installed string) (feeds.Vuln, bool) {
 	}, true
 }
 
-// upgradeCommands returns the commands that update the given packages.
-func upgradeCommands(manager string, names []string) []string {
-	list := strings.Join(names, " ")
-	switch manager {
-	case "dpkg":
-		return []string{"apt-get update", "apt-get install --only-upgrade " + list}
-	case "rpm":
-		return []string{"dnf upgrade " + list}
-	case "apk":
-		return []string{"apk update", "apk upgrade " + list}
-	case "pacman":
-		return []string{"pacman -Syu"}
-	}
-	return nil
-}
-
 func osFinding(env *scan.Env, p *prioritizer, g *pkgGroup) finding.Finding {
 	a := p.assess(g.vulns, g.manager)
 	note := p.applyContext(&a, g.binaries, g.source)
@@ -280,20 +264,6 @@ func osFinding(env *scan.Env, p *prioritizer, g *pkgGroup) finding.Finding {
 	}
 	d.WriteString("\n" + p.vulnLines(a.ordered, 20))
 
-	fix := &finding.Fix{Commands: upgradeCommands(g.manager, g.binaries)}
-	switch {
-	case a.fixed != "" && a.unfixed == 0:
-		fix.Note = "Upgrade to " + a.fixed + " or later."
-	case a.fixed != "":
-		fix.Note = fmt.Sprintf("Upgrading to %s fixes some of them; %d have no fix yet.", a.fixed, a.unfixed)
-	default:
-		fix.Note = "No fixed version is available yet. Mitigate (disable or restrict the affected service) or accept the risk until a fix ships."
-		fix.Commands = nil
-	}
-	if slices.Contains(a.tags, "running") || slices.Contains(a.tags, "listening") {
-		fix.Note += " Restart the services using it afterwards (needrestart or checkrestart lists them)."
-	}
-
 	cves := []string{}
 	for _, v := range a.ordered {
 		cves = append(cves, displayID(v))
@@ -328,7 +298,6 @@ func osFinding(env *scan.Env, p *prioritizer, g *pkgGroup) finding.Finding {
 		Severity:   a.sev,
 		Title:      title,
 		Detail:     d.String(),
-		Fix:        fix,
 		Tags:       a.tags,
 		Evidence:   ev,
 		References: references(env.Host.OS, a.ordered),

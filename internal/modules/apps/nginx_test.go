@@ -160,9 +160,6 @@ func TestAnalyzeNginx(t *testing.T) {
 		if f.Severity != sev {
 			t.Errorf("%s: severity %s, want %s", check, f.Severity, sev)
 		}
-		if f.Fix.Empty() {
-			t.Errorf("%s: no fix", check)
-		}
 		if !strings.HasPrefix(f.Subject, "nginx:host:") {
 			t.Errorf("%s: subject %q", check, f.Subject)
 		}

@@ -148,7 +148,7 @@ zensical serve
 
 vetctl runs as root on other people's servers, so a few extra rules apply:
 
-- **Read-only.** Checks never change the system. No fixing, no restarting, no installing. Fixes are suggestions in the finding.
+- **Read-only.** Checks never change the system. No fixing, no restarting, no installing, and no fix suggestions in findings: explain the problem and link references instead.
 - **No telemetry or phone-home.** Every network request must be documented in [Feeds and network use](docs/guide/feeds.md) and must work from cache with `--offline`.
 - **Only free, open data.** Defaults must not need an account, API key or license.
 - **Secrets stay secret.** Never put a found secret into a finding, log line or report. Mask it.

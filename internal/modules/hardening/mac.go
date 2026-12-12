@@ -26,16 +26,11 @@ func checkMAC(_ context.Context, env *scan.Env, r *scan.Reporter) {
 			return
 		}
 		r.Find(finding.Finding{
-			Check:    check,
-			Subject:  "selinux",
-			Severity: finding.Medium,
-			Title:    "SELinux is in permissive mode",
-			Detail:   "SELinux is loaded but only logs policy violations instead of blocking them.",
-			Fix: &finding.Fix{
-				Commands: []string{"setenforce 1"},
-				Diff:     "--- /etc/selinux/config\n+++ /etc/selinux/config\n-SELINUX=permissive\n+SELINUX=enforcing",
-				Note:     "Check the audit log (ausearch -m avc) for denials first, or services may break.",
-			},
+			Check:      check,
+			Subject:    "selinux",
+			Severity:   finding.Medium,
+			Title:      "SELinux is in permissive mode",
+			Detail:     "SELinux is loaded but only logs policy violations instead of blocking them.",
 			References: []string{"https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/using_selinux/"},
 		})
 		return
@@ -62,15 +57,11 @@ func checkMAC(_ context.Context, env *scan.Env, r *scan.Reporter) {
 			return
 		}
 		r.Find(finding.Finding{
-			Check:    check,
-			Subject:  "apparmor",
-			Severity: finding.Medium,
-			Title:    "AppArmor is enabled but no profile is enforced",
-			Detail:   fmt.Sprintf("AppArmor is active with %d profiles in complain mode and none in enforce mode, so it blocks nothing.", complain),
-			Fix: &finding.Fix{
-				Commands: []string{"aa-status", "aa-enforce /etc/apparmor.d/*"},
-				Note:     "Enforce profiles one by one and watch the logs for denials.",
-			},
+			Check:      check,
+			Subject:    "apparmor",
+			Severity:   finding.Medium,
+			Title:      "AppArmor is enabled but no profile is enforced",
+			Detail:     fmt.Sprintf("AppArmor is active with %d profiles in complain mode and none in enforce mode, so it blocks nothing.", complain),
 			References: []string{"https://gitlab.com/apparmor/apparmor/-/wikis/Documentation"},
 		})
 		return
@@ -83,11 +74,5 @@ func checkMAC(_ context.Context, env *scan.Env, r *scan.Reporter) {
 		Title:    "No mandatory access control (AppArmor or SELinux) is active",
 		Detail: "Neither AppArmor nor SELinux is enabled. They confine services such as web " +
 			"servers so a compromised service cannot read or change the rest of the system.",
-		Fix: &finding.Fix{
-			Note: "Debian and Ubuntu: install apparmor and apparmor-profiles and reboot. RHEL family: set SELINUX=enforcing in /etc/selinux/config and reboot (relabelling takes a while).",
-			Commands: []string{
-				"apt install apparmor apparmor-utils apparmor-profiles",
-			},
-		},
 	})
 }

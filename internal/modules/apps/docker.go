@@ -91,7 +91,6 @@ func analyzeDaemon(f dockerFacts) results {
 				Check: "docker.daemon_json", Subject: "docker:daemon:daemon_json", Severity: finding.Medium,
 				Title:  "docker: " + f.DaemonJSONPath + " is not valid JSON",
 				Detail: "dockerd refuses to start with an invalid daemon.json: " + err.Error(),
-				Fix:    &finding.Fix{Commands: []string{"python3 -m json.tool " + f.DaemonJSONPath}},
 			})
 		}
 	}
@@ -115,10 +114,6 @@ func analyzeDaemon(f dockerFacts) results {
 			Title: "docker: API listens on " + strings.Join(exposed, ", ") + " without TLS",
 			Detail: "The Docker API is reachable over TCP without client certificate verification. " +
 				"Anyone who can connect gets root on this host.",
-			Fix: &finding.Fix{
-				Note: "Remove the tcp:// host or enable mutual TLS (tlsverify with a CA, cert and key). Use SSH (DOCKER_HOST=ssh://...) for remote access instead.",
-				Diff: "  \"hosts\": [\n-   \"tcp://0.0.0.0:2375\",\n    \"unix:///var/run/docker.sock\"\n  ]",
-			},
 			References: []string{"https://docs.docker.com/engine/security/protect-access/"},
 			Evidence:   map[string]any{"hosts": exposed},
 		})
@@ -132,7 +127,6 @@ func analyzeDaemon(f dockerFacts) results {
 				Check: "docker.socket_perms", Subject: "docker:daemon:socket_perms", Severity: finding.Critical,
 				Title:      fmt.Sprintf("docker: %s is world-writable (%04o)", f.Socket, f.SocketMode.Perm()),
 				Detail:     "Every local user can control Docker and therefore become root.",
-				Fix:        &finding.Fix{Commands: []string{"chmod 660 " + f.Socket, "systemctl restart docker.socket"}},
 				References: []string{"https://docs.docker.com/engine/security/#docker-daemon-attack-surface"},
 			})
 		} else {
@@ -143,28 +137,28 @@ func analyzeDaemon(f dockerFacts) results {
 	if dc.UsernsRemap == "" && !securityOpt(f.Info, "userns") {
 		rs.find(daemonOpt("userns_remap", finding.Low, "user namespace remapping is off",
 			"Root inside a container is root on the host. With userns-remap, container root maps to an unprivileged host user.",
-			`+ "userns-remap": "default",`, "https://docs.docker.com/engine/security/userns-remap/"))
+			"https://docs.docker.com/engine/security/userns-remap/"))
 	} else {
 		rs.pass("docker.userns_remap", "docker: user namespace remapping enabled")
 	}
 	if dc.NoNewPrivileges == nil || !*dc.NoNewPrivileges {
 		rs.find(daemonOpt("no_new_privileges", finding.Low, "no-new-privileges is not the default",
 			"Processes in containers can gain privileges through setuid binaries.",
-			`+ "no-new-privileges": true,`, dockerRef))
+			dockerRef))
 	} else {
 		rs.pass("docker.no_new_privileges", "docker: no-new-privileges is the default")
 	}
 	if dc.LiveRestore == nil || !*dc.LiveRestore {
 		rs.find(daemonOpt("live_restore", finding.Low, "live-restore is off",
 			"Containers stop whenever dockerd restarts, for example during package updates.",
-			`+ "live-restore": true,`, "https://docs.docker.com/engine/daemon/live-restore/"))
+			"https://docs.docker.com/engine/daemon/live-restore/"))
 	} else {
 		rs.pass("docker.live_restore", "docker: live-restore enabled")
 	}
 	if dc.ICC == nil || *dc.ICC {
 		rs.find(daemonOpt("icc", finding.Low, "inter-container communication on the default bridge is allowed",
 			"All containers on the default bridge network can reach each other on any port.",
-			`+ "icc": false,`, dockerRef))
+			dockerRef))
 	} else {
 		rs.pass("docker.icc", "docker: inter-container communication restricted")
 	}
@@ -175,14 +169,14 @@ func analyzeDaemon(f dockerFacts) results {
 	if (driver == "json-file") && dc.LogOpts["max-size"] == "" {
 		rs.find(daemonOpt("log_limits", finding.Low, "container logs are not size limited",
 			"The json-file log driver keeps logs forever by default; a chatty container can fill the disk.",
-			"+ \"log-opts\": { \"max-size\": \"10m\", \"max-file\": \"3\" },", "https://docs.docker.com/engine/logging/drivers/json-file/"))
+			"https://docs.docker.com/engine/logging/drivers/json-file/"))
 	} else {
 		rs.pass("docker.log_limits", "docker: container logs are limited")
 	}
 	if dc.IPTables != nil && !*dc.IPTables {
 		rs.find(daemonOpt("iptables", finding.Medium, "iptables management is disabled",
 			"With iptables disabled, published ports and container isolation depend entirely on rules you maintain yourself.",
-			`- "iptables": false,`, "https://docs.docker.com/engine/network/packet-filtering-firewalls/"))
+			"https://docs.docker.com/engine/network/packet-filtering-firewalls/"))
 	}
 	return rs
 }
@@ -199,16 +193,11 @@ func securityOpt(info *docker.Info, name string) bool {
 	return false
 }
 
-func daemonOpt(check string, sev finding.Severity, title, detail, diff, ref string) finding.Finding {
+func daemonOpt(check string, sev finding.Severity, title, detail, ref string) finding.Finding {
 	return finding.Finding{
 		Check: "docker." + check, Subject: "docker:daemon:" + check, Severity: sev,
-		Title:  "docker: " + title,
-		Detail: detail,
-		Fix: &finding.Fix{
-			Note:     "Add to /etc/docker/daemon.json, then restart Docker:",
-			Diff:     "  {\n  " + diff + "\n  }",
-			Commands: []string{"systemctl restart docker"},
-		},
+		Title:      "docker: " + title,
+		Detail:     detail,
 		References: []string{ref},
 	}
 }
@@ -235,10 +224,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 	name := containerName(c)
 	ref := imageRef(c)
 	subj := func(check string) string { return "docker:container/" + name + ":" + check }
-	compose := func(diff string) *finding.Fix {
-		return &finding.Fix{Note: "Change the service " + name + " in your compose file (or the matching docker run flags) and recreate it:", Diff: diff,
-			Commands: []string{"docker compose up -d " + name}}
-	}
 	allowed := func(list []string) bool { return slices.Contains(list, name) }
 
 	if c.HostConfig.Privileged && !allowed(cfg.AllowPrivileged) {
@@ -246,7 +231,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 			Check: "docker.privileged", Subject: subj("privileged"), Severity: finding.Critical,
 			Title:      "docker: container " + name + " runs privileged",
 			Detail:     "A privileged container has all capabilities and access to host devices. Escaping to the host is trivial.",
-			Fix:        compose("  services:\n    " + name + ":\n-     privileged: true\n+     cap_add: [ ONLY_WHAT_IS_NEEDED ]"),
 			References: []string{"https://docs.docker.com/engine/containers/run/#runtime-privilege-and-linux-capabilities"},
 			Evidence:   map[string]any{"image": ref},
 		})
@@ -268,7 +252,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 			Check: "docker.capabilities", Subject: subj("capabilities"), Severity: capSev,
 			Title:    "docker: container " + name + " has dangerous capabilities: " + strings.Join(badCaps, ", "),
 			Detail:   "These capabilities allow container escapes or control over the host network or kernel.",
-			Fix:      compose("  cap_add:\n-   - " + strings.Join(badCaps, "\n-   - ")),
 			Evidence: map[string]any{"cap_add": c.HostConfig.CapAdd},
 		})
 	}
@@ -278,7 +261,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 			Check: "docker.host_pid", Subject: subj("host_pid"), Severity: finding.High,
 			Title:  "docker: container " + name + " shares the host PID namespace",
 			Detail: "The container sees and can signal every process on the host.",
-			Fix:    compose("-   pid: host"),
 		})
 	}
 	if c.HostConfig.NetworkMode == "host" && !allowed(cfg.AllowHostNetwork) {
@@ -286,7 +268,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 			Check: "docker.host_network", Subject: subj("host_network"), Severity: finding.Medium,
 			Title:  "docker: container " + name + " uses the host network",
 			Detail: "Every port the container opens listens directly on the host, and the container can reach services bound to localhost.",
-			Fix:    compose("-   network_mode: host\n+   ports:\n+     - \"127.0.0.1:PORT:PORT\""),
 		})
 	} else {
 		rs.pass("docker.host_network", "docker: "+name+" uses its own network namespace")
@@ -295,7 +276,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 		rs.find(finding.Finding{
 			Check: "docker.host_ipc", Subject: subj("host_ipc"), Severity: finding.Medium,
 			Title: "docker: container " + name + " shares the host IPC namespace",
-			Fix:   compose("-   ipc: host"),
 		})
 	}
 
@@ -313,7 +293,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 				Detail: "Access to " + m.Source + " is root on the host, even when mounted read-only. " +
 					"Tools like Portainer, Traefik or Watchtower need it; put a filtering proxy such as docker-socket-proxy in front, " +
 					"or allow this container with apps.docker.allow_socket_mount.",
-				Fix:        compose("  volumes:\n-   - " + m.Source + ":" + m.Destination + "\n+ environment:\n+   - DOCKER_HOST=tcp://docker-socket-proxy:2375"),
 				References: []string{"https://github.com/Tecnativa/docker-socket-proxy"},
 			})
 			continue
@@ -332,7 +311,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 				Check: "docker.sensitive_mount", Subject: subj("mount:" + src), Severity: sev,
 				Title:  fmt.Sprintf("docker: container %s mounts host %s %s", name, src, mode),
 				Detail: "A compromised container can read or modify sensitive host files through this mount.",
-				Fix:    compose(fmt.Sprintf("  volumes:\n-   - %s:%s\n+   - /path/only/needed:%s:ro", m.Source, m.Destination, m.Destination)),
 			})
 		}
 	}
@@ -343,7 +321,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 			Check: "docker.root_user", Subject: subj("root_user"), Severity: finding.Low,
 			Title:  "docker: container " + name + " runs as root",
 			Detail: "Without user namespace remapping, root in the container is root on the host if it escapes. Many images support a non-root user.",
-			Fix:    compose("+   user: \"1000:1000\""),
 		})
 	} else {
 		rs.pass("docker.root_user", "docker: "+name+" runs as a non-root user")
@@ -355,7 +332,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 			Check: "docker.latest_tag", Subject: subj("latest_tag"), Severity: finding.Low,
 			Title:  "docker: container " + name + " uses an unpinned image (" + ref + ")",
 			Detail: "The :latest tag makes it unclear which version runs and makes updates and rollbacks unpredictable.",
-			Fix:    compose(fmt.Sprintf("-   image: %s\n+   image: %s:<version>", ref, strings.TrimSuffix(ref, ":latest"))),
 		})
 	} else {
 		rs.pass("docker.latest_tag", "docker: "+name+" uses a pinned image")
@@ -365,7 +341,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 		rs.find(finding.Finding{
 			Check: "docker.restart_policy", Subject: subj("restart_policy"), Severity: finding.Low,
 			Title: "docker: container " + name + " has no restart policy",
-			Fix:   compose("+   restart: unless-stopped"),
 		})
 	}
 	if c.HostConfig.Memory == 0 {
@@ -373,7 +348,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 			Check: "docker.memory_limit", Subject: subj("memory_limit"), Severity: finding.Low,
 			Title:  "docker: container " + name + " has no memory limit",
 			Detail: "A leak or attack in this container can exhaust the memory of the whole host.",
-			Fix:    compose("+   mem_limit: 512m"),
 		})
 	} else {
 		rs.pass("docker.memory_limit", "docker: "+name+" has a memory limit")
@@ -386,7 +360,6 @@ func analyzeContainer(c docker.ContainerJSON, created time.Time, cfg config.AppD
 				Check: "docker.image_age", Subject: subj("image_age"), Severity: finding.Medium,
 				Title:    fmt.Sprintf("docker: image of %s is %d days old (%s)", name, int(age.Hours()/24), ref),
 				Detail:   "Old images usually contain known vulnerabilities in their OS packages and libraries.",
-				Fix:      &finding.Fix{Commands: []string{"docker compose pull " + name, "docker compose up -d " + name}},
 				Evidence: map[string]any{"created": created.Format("2006-01-02")},
 			})
 		} else {
@@ -522,19 +495,12 @@ func groupRoutine(rs results) results {
 			more = fmt.Sprintf(", +%d more", len(shown)-4)
 			shown = shown[:4]
 		}
-		fix := fs[0].Fix
-		if fix != nil {
-			fx := *fix
-			fx.Note = "For each container listed: " + strings.TrimPrefix(fx.Note, "Change the service "+names[0]+" in your compose file (or the matching docker run flags) and recreate it:")
-			fix = &fx
-		}
 		out = append(out, result{f: finding.Finding{
 			Check:    check,
 			Subject:  "docker:containers:" + strings.TrimPrefix(check, "docker."),
 			Severity: sev,
 			Title:    fmt.Sprintf("docker: %d containers %s (%s%s)", len(fs), routineChecks[check], strings.Join(shown, ", "), more),
 			Detail:   fs[0].Detail + "\n\nAffected containers:\n" + lines.String(),
-			Fix:      fix,
 			Evidence: map[string]any{"containers": names},
 		}})
 	}

@@ -59,15 +59,11 @@ func checkAutoUpdates(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 			detail = "unattended-upgrades is installed but APT::Periodic::Unattended-Upgrade is not enabled."
 		}
 		r.Find(finding.Finding{
-			Check:    check,
-			Subject:  "apt",
-			Severity: finding.Medium,
-			Title:    "automatic security updates are not enabled",
-			Detail:   detail + " Security fixes are only installed when someone remembers to.",
-			Fix: &finding.Fix{
-				Commands: []string{"apt install unattended-upgrades", "dpkg-reconfigure -plow unattended-upgrades"},
-				Diff:     "--- /etc/apt/apt.conf.d/20auto-upgrades\n+++ /etc/apt/apt.conf.d/20auto-upgrades\n+APT::Periodic::Update-Package-Lists \"1\";\n+APT::Periodic::Unattended-Upgrade \"1\";",
-			},
+			Check:      check,
+			Subject:    "apt",
+			Severity:   finding.Medium,
+			Title:      "automatic security updates are not enabled",
+			Detail:     detail + " Security fixes are only installed when someone remembers to.",
 			References: []string{"https://wiki.debian.org/UnattendedUpgrades"},
 		})
 	case host.FamilyRHEL:
@@ -77,15 +73,11 @@ func checkAutoUpdates(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 			return
 		}
 		r.Find(finding.Finding{
-			Check:    check,
-			Subject:  "dnf",
-			Severity: finding.Medium,
-			Title:    "automatic security updates are not enabled",
-			Detail:   "Neither dnf-automatic nor yum-cron is enabled. Security fixes are only installed when someone remembers to.",
-			Fix: &finding.Fix{
-				Commands: []string{"dnf install dnf-automatic", "systemctl enable --now dnf-automatic-install.timer"},
-				Diff:     "--- /etc/dnf/automatic.conf\n+++ /etc/dnf/automatic.conf\n-upgrade_type = default\n+upgrade_type = security\n-apply_updates = no\n+apply_updates = yes",
-			},
+			Check:      check,
+			Subject:    "dnf",
+			Severity:   finding.Medium,
+			Title:      "automatic security updates are not enabled",
+			Detail:     "Neither dnf-automatic nor yum-cron is enabled. Security fixes are only installed when someone remembers to.",
 			References: []string{"https://dnf.readthedocs.io/en/latest/automatic.html"},
 		})
 	default:
@@ -136,9 +128,5 @@ func timeFinding(why string) finding.Finding {
 		Title:    "system clock is not synchronized",
 		Detail: why + " A drifting clock breaks TLS certificate checks, TOTP codes and log " +
 			"correlation, and makes login times in reports unreliable.",
-		Fix: &finding.Fix{
-			Commands: []string{"timedatectl set-ntp true", "timedatectl timesync-status"},
-			Note:     "Or install and enable chrony.",
-		},
 	}
 }

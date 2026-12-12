@@ -17,9 +17,6 @@
 //	finding     = "sshd: PasswordAuthentication {value}"  # shown when it fails; {value} is the actual value
 //	severity    = "high"                   # low, medium, high, critical
 //	description = "Password logins can be brute forced. Use keys."
-//	fix         = ["sshd -t && systemctl reload ssh"]  # commands, optional
-//	fix_diff    = "- PasswordAuthentication yes\n+ PasswordAuthentication no"  # optional
-//	fix_note    = "Make sure key login works before reloading."  # optional
 //	references  = ["https://man.openbsd.org/sshd_config#PasswordAuthentication"]
 //	families    = ["debian", "rhel"]        # optional: debian, rhel, alpine, arch
 //
@@ -72,9 +69,6 @@ type Rule struct {
 	Finding     string           `toml:"finding"`
 	Severity    finding.Severity `toml:"severity"`
 	Description string           `toml:"description"`
-	Fix         []string         `toml:"fix"`
-	FixDiff     string           `toml:"fix_diff"`
-	FixNote     string           `toml:"fix_note"`
 	References  []string         `toml:"references"`
 	Families    []string         `toml:"families"`
 

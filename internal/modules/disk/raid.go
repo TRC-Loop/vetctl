@@ -98,16 +98,11 @@ func checkMdstat(env *scan.Env, r *scan.Reporter) {
 				Title:    fmt.Sprintf("%s: RAID array degraded [%s]", dev, a.Map),
 				Detail:   detail + " One more disk failure may lose data.",
 				Evidence: map[string]any{"level": a.Level, "devices": a.Total, "up": a.Up, "map": a.Map},
-				Fix: &finding.Fix{Commands: []string{
-					"mdadm --detail " + dev,
-					"mdadm --manage " + dev + " --add /dev/<replacement-partition>",
-				}},
 			})
 		case a.State == "inactive":
 			r.Find(finding.Finding{
 				Check: "raid.md_inactive", Subject: a.Name, Severity: finding.High,
 				Title: dev + ": RAID array inactive",
-				Fix:   &finding.Fix{Commands: []string{"mdadm --detail " + dev}},
 			})
 		default:
 			r.Pass("raid.md", fmt.Sprintf("%s (%s) healthy [%s]", dev, a.Level, a.Map))
@@ -153,7 +148,6 @@ func checkZFS(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 				Title:    fmt.Sprintf("ZFS pool %s is %s", pool, health),
 				Detail:   statusX,
 				Evidence: map[string]any{"health": health},
-				Fix:      &finding.Fix{Commands: []string{"zpool status -v " + pool}},
 			})
 		} else {
 			r.Pass("zfs.health", "ZFS pool "+pool+" online")
@@ -182,7 +176,6 @@ func checkScrub(r *scan.Reporter, pool, status string, now time.Time) {
 		r.Find(finding.Finding{
 			Check: "zfs.scrub_age", Subject: pool, Severity: finding.Low,
 			Title: fmt.Sprintf("ZFS pool %s has never been scrubbed", pool),
-			Fix:   &finding.Fix{Commands: []string{"zpool scrub " + pool}, Note: "Schedule a monthly scrub, e.g. with the zfs-scrub-monthly@" + pool + ".timer unit."},
 		})
 		return
 	}
@@ -196,7 +189,6 @@ func checkScrub(r *scan.Reporter, pool, status string, now time.Time) {
 				Check: "zfs.scrub_errors", Subject: pool, Severity: finding.High,
 				Title:    fmt.Sprintf("ZFS pool %s: last scrub found %d errors", pool, n),
 				Evidence: map[string]any{"scan": scanLine},
-				Fix:      &finding.Fix{Commands: []string{"zpool status -v " + pool}},
 			})
 			return
 		}
@@ -208,7 +200,6 @@ func checkScrub(r *scan.Reporter, pool, status string, now time.Time) {
 					Check: "zfs.scrub_age", Subject: pool, Severity: finding.Low,
 					Title:    fmt.Sprintf("ZFS pool %s: last scrub %d days ago", pool, int(age.Hours()/24)),
 					Evidence: map[string]any{"scan": scanLine},
-					Fix:      &finding.Fix{Commands: []string{"zpool scrub " + pool}},
 				})
 				return
 			}
@@ -267,10 +258,6 @@ func checkBtrfs(ctx context.Context, env *scan.Env, r *scan.Reporter, mounts []f
 			Title:    fmt.Sprintf("btrfs %s: device errors reported", m.Point),
 			Detail:   strings.Join(parts, "\n"),
 			Evidence: ev,
-			Fix: &finding.Fix{
-				Commands: []string{"btrfs device stats " + m.Point, "btrfs scrub start -B " + m.Point},
-				Note:     "After investigating, reset counters with: btrfs device stats -z " + m.Point,
-			},
 		})
 	}
 }

@@ -57,7 +57,7 @@ SPDX-License-Identifier: CC-BY-NC-4.0
     ---
 
     SSH, sysctl, MAC, firewall, sudo, accounts, updates, time sync and file
-    permissions, with a fix command or config diff for every finding.
+    permissions, each finding explained with the evidence behind it.
 
     [:octicons-arrow-right-24: Modules](guide/modules.md)
 

@@ -162,13 +162,6 @@ func imageFinding(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *feed
 		Severity: sev,
 		Title:    title,
 		Detail:   strings.TrimRight(b.String(), "\n"),
-		Fix: &finding.Fix{
-			Note: "Pull a newer image and recreate the containers that use it. For images you build yourself, rebuild on an updated base image.",
-			Commands: []string{
-				"docker pull " + inv.Image,
-				"docker compose up -d  # in the project directory, or recreate the container",
-			},
-		},
 		Tags:     tags,
 		Evidence: map[string]any{"image": inv.Image, "image_id": inv.ImageID, "distro": inv.Distro, "packages": pkgs, "vulns": total},
 	}, true

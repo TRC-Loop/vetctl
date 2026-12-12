@@ -94,7 +94,6 @@ func checkSMART(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 			Severity: finding.Low,
 			Title:    "smartctl not installed: disk health unknown",
 			Detail:   "vetctl reads S.M.A.R.T. data with smartctl from smartmontools.",
-			Fix:      &finding.Fix{Commands: []string{installHint(env)}},
 		})
 		return
 	}
@@ -124,18 +123,6 @@ func checkSMART(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 		checkDevice(ctx, env, r, d, prev, history, cur)
 	}
 	r.SetState("smart", cur)
-}
-
-func installHint(env *scan.Env) string {
-	switch env.Host.OS.Family {
-	case "rhel":
-		return "dnf install smartmontools"
-	case "alpine":
-		return "apk add smartmontools"
-	case "arch":
-		return "pacman -S smartmontools"
-	}
-	return "apt install smartmontools"
 }
 
 func discoverDevices(ctx context.Context, env *scan.Env, r *scan.Reporter) []smartDevice {
@@ -213,10 +200,6 @@ func checkDevice(ctx context.Context, env *scan.Env, r *scan.Reporter, d smartDe
 				Severity: finding.Low,
 				Title:    fmt.Sprintf("%s: S.M.A.R.T. not readable (%s)", d.Name, hint),
 				Detail:   "smartctl could not open the device directly. Disks behind RAID controllers or USB bridges need a device type.\n" + msg,
-				Fix: &finding.Fix{
-					Note: "Add the device with its type to /etc/vetctl/config.toml, then check it with smartctl -a -d <type> " + d.Name,
-					Diff: fmt.Sprintf("+[[disk.devices]]\n+device = %q\n+type   = %q\n", d.Name, hintType(hint)),
-				},
 			})
 			return
 		}
@@ -239,7 +222,6 @@ func checkDevice(ctx context.Context, env *scan.Env, r *scan.Reporter, d smartDe
 			Check: "smart.failed", Subject: key, Severity: finding.Critical,
 			Title:  fmt.Sprintf("%s: S.M.A.R.T. overall health FAILED", label),
 			Detail: "The drive reports that it is failing. Back up its data now and replace it.",
-			Fix:    &finding.Fix{Commands: []string{"smartctl -a " + d.Name}, Note: "Back up the data on this disk and replace it."},
 		})
 	}
 	if status&(1<<4) != 0 && !failed {
@@ -247,14 +229,12 @@ func checkDevice(ctx context.Context, env *scan.Env, r *scan.Reporter, d smartDe
 			Check: "smart.prefail", Subject: key, Severity: finding.High,
 			Title:  fmt.Sprintf("%s: pre-failure attribute at or below threshold", label),
 			Detail: "At least one pre-failure S.M.A.R.T. attribute crossed its vendor threshold.",
-			Fix:    &finding.Fix{Commands: []string{"smartctl -A " + d.Name}},
 		})
 	}
 	if status&(1<<7) != 0 {
 		find(finding.Finding{
 			Check: "smart.selftest", Subject: key, Severity: finding.Medium,
 			Title: fmt.Sprintf("%s: self-test log contains errors", label),
-			Fix:   &finding.Fix{Commands: []string{"smartctl -l selftest " + d.Name, "smartctl -t long " + d.Name}},
 		})
 	}
 
@@ -278,10 +258,9 @@ func checkDevice(ctx context.Context, env *scan.Env, r *scan.Reporter, d smartDe
 				Title:    fmt.Sprintf("%s: %d %s (%s)", label, a.Raw.Value, desc, a.Name),
 				Detail:   "This attribute should stay at zero. Non-zero values are an early sign of media problems; watch the trend and keep backups current.",
 				Evidence: ev,
-				Fix:      &finding.Fix{Commands: []string{"smartctl -A " + d.Name, "smartctl -t long " + d.Name}},
 			})
 			if old, ok := before[attr]; ok && a.Raw.Value > old {
-				find(increaseFinding(label, key, attr, a.Name, old, a.Raw.Value, d.Name))
+				find(increaseFinding(label, key, attr, a.Name, old, a.Raw.Value))
 			}
 		}
 	}
@@ -296,20 +275,19 @@ func checkDevice(ctx context.Context, env *scan.Env, r *scan.Reporter, d smartDe
 				Title:    fmt.Sprintf("%s: NVMe critical warning 0x%02x", label, n.CriticalWarning),
 				Detail:   nvmeWarning(n.CriticalWarning),
 				Evidence: map[string]any{"critical_warning": n.CriticalWarning},
-				Fix:      &finding.Fix{Commands: []string{"smartctl -a " + d.Name}, Note: "Back up the data on this disk and plan a replacement."},
 			})
 		}
 		switch {
 		case n.PercentageUsed >= 90:
-			find(wearFinding(label, key, d.Name, n.PercentageUsed, finding.High))
+			find(wearFinding(label, key, n.PercentageUsed, finding.High))
 		case n.PercentageUsed >= 80:
-			find(wearFinding(label, key, d.Name, n.PercentageUsed, finding.Medium))
+			find(wearFinding(label, key, n.PercentageUsed, finding.Medium))
 		}
 		switch {
 		case n.AvailableSpareThreshold > 0 && n.AvailableSpare < n.AvailableSpareThreshold:
-			find(spareFinding(label, key, d.Name, n.AvailableSpare, n.AvailableSpareThreshold, finding.Critical))
+			find(spareFinding(label, key, n.AvailableSpare, n.AvailableSpareThreshold, finding.Critical))
 		case n.AvailableSpare < 20:
-			find(spareFinding(label, key, d.Name, n.AvailableSpare, n.AvailableSpareThreshold, finding.Medium))
+			find(spareFinding(label, key, n.AvailableSpare, n.AvailableSpareThreshold, finding.Medium))
 		}
 		if n.MediaErrors > 0 {
 			ev := map[string]any{"media_errors": n.MediaErrors}
@@ -321,10 +299,9 @@ func checkDevice(ctx context.Context, env *scan.Env, r *scan.Reporter, d smartDe
 				Title:    fmt.Sprintf("%s: %d NVMe media errors", label, n.MediaErrors),
 				Detail:   "The controller detected unrecovered data integrity errors.",
 				Evidence: ev,
-				Fix:      &finding.Fix{Commands: []string{"smartctl -a " + d.Name}},
 			})
 			if old, ok := before["media_errors"]; ok && n.MediaErrors > old {
-				find(increaseFinding(label, key, "media_errors", "media_errors", old, n.MediaErrors, d.Name))
+				find(increaseFinding(label, key, "media_errors", "media_errors", old, n.MediaErrors))
 			}
 		}
 	}
@@ -333,7 +310,7 @@ func checkDevice(ctx context.Context, env *scan.Env, r *scan.Reporter, d smartDe
 	}
 }
 
-func increaseFinding(label, key, attr, name string, old, now int64, dev string) finding.Finding {
+func increaseFinding(label, key, attr, name string, old, now int64) finding.Finding {
 	return finding.Finding{
 		Check:    "smart.attr_increase",
 		Subject:  fmt.Sprintf("%s|%s|%d", key, attr, now),
@@ -341,25 +318,22 @@ func increaseFinding(label, key, attr, name string, old, now int64, dev string) 
 		Title:    fmt.Sprintf("%s: %s increased from %d to %d", label, name, old, now),
 		Detail:   "The value grew since the previous scan. A growing count is a stronger failure signal than a constant one.",
 		Evidence: map[string]any{"previous": old, "current": now},
-		Fix:      &finding.Fix{Commands: []string{"smartctl -a " + dev}, Note: "Check that backups are current and plan a replacement."},
 	}
 }
 
-func wearFinding(label, key, dev string, used int, sev finding.Severity) finding.Finding {
+func wearFinding(label, key string, used int, sev finding.Severity) finding.Finding {
 	return finding.Finding{
 		Check: "smart.nvme_wear", Subject: key, Severity: sev,
 		Title:    fmt.Sprintf("%s: NVMe wear at %d%% of rated endurance", label, used),
 		Evidence: map[string]any{"percentage_used": used},
-		Fix:      &finding.Fix{Commands: []string{"smartctl -a " + dev}, Note: "Plan a replacement before the drive reaches 100%."},
 	}
 }
 
-func spareFinding(label, key, dev string, spare, thresh int, sev finding.Severity) finding.Finding {
+func spareFinding(label, key string, spare, thresh int, sev finding.Severity) finding.Finding {
 	return finding.Finding{
 		Check: "smart.nvme_spare", Subject: key, Severity: sev,
 		Title:    fmt.Sprintf("%s: NVMe available spare %d%% (threshold %d%%)", label, spare, thresh),
 		Evidence: map[string]any{"available_spare": spare, "threshold": thresh},
-		Fix:      &finding.Fix{Commands: []string{"smartctl -a " + dev}, Note: "Back up the data on this disk and replace it."},
 	}
 }
 
@@ -418,14 +392,6 @@ func bridgeHint(msg string) string {
 		return "SAT"
 	}
 	return ""
-}
-
-func hintType(hint string) string {
-	switch hint {
-	case "MegaRAID controller":
-		return "megaraid,0"
-	}
-	return "sat"
 }
 
 func mergeEvidence(a, b map[string]any) map[string]any {

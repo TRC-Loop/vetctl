@@ -118,10 +118,8 @@ func checkSecretFiles(env *scan.Env, r *scan.Reporter, idx *fswalk.Index) {
 		}
 		exposed++
 		who := "every local user"
-		mode := "o-rwx"
 		if !e.WorldReadable() {
 			who = fmt.Sprintf("members of group %d", e.GID)
-			mode = "go-rwx"
 		}
 		r.AddTotal(1)
 		r.Find(finding.Finding{
@@ -131,10 +129,6 @@ func checkSecretFiles(env *scan.Env, r *scan.Reporter, idx *fswalk.Index) {
 			Title:    fmt.Sprintf("%s %s is readable by %s", what, e.Path, who),
 			Detail: fmt.Sprintf("%s (mode %04o) can be read by %s. Any compromised service account "+
 				"or local user gets the credentials in it.", e.Path, e.Mode.Perm(), who),
-			Fix: &finding.Fix{
-				Commands: []string{"chmod " + mode + " " + e.Path},
-				Note:     "If the file was exposed for a while, rotate the credentials it holds.",
-			},
 			Evidence: map[string]any{"mode": fmt.Sprintf("%04o", e.Mode.Perm()), "uid": e.UID, "gid": e.GID},
 		})
 	}
@@ -199,10 +193,6 @@ func checkSSHKeys(env *scan.Env, r *scan.Reporter, idx *fswalk.Index) {
 				Detail: "Anyone who can read this file (a backup, a compromised account, root) can use the key " +
 					"directly. Keys used by automation often need to stay unencrypted: then restrict them " +
 					"on the remote side with from= and command= options in authorized_keys.",
-				Fix: &finding.Fix{
-					Commands: []string{"ssh-keygen -p -f " + p},
-					Note:     "Adds a passphrase in place. Use ssh-agent so you only type it once per session.",
-				},
 			})
 		}
 	}
@@ -242,11 +232,6 @@ func checkHistories(env *scan.Env, r *scan.Reporter, idx *fswalk.Index) {
 				Detail: fmt.Sprintf("%d line(s) in %s look like they contain a %s (for example %s). "+
 					"Shell history keeps every command, including secrets typed on the command line.",
 					len(h.Lines), e.Path, h.Pattern.Name, h.Sample),
-				Fix: &finding.Fix{
-					Note: "Rotate the credential first: it may already have been copied. Then delete the lines " +
-						"from the history file and pass secrets via files or environment files instead of arguments.",
-					Commands: []string{fmt.Sprintf("grep -n '' %s | sed -n '%dp'", e.Path, h.Lines[0])},
-				},
 				Evidence: map[string]any{"lines": lines, "sample": h.Sample},
 			})
 		}
@@ -280,7 +265,6 @@ func checkAuthorizedKeys(env *scan.Env, r *scan.Reporter, idx *fswalk.Index) {
 					Severity: sev,
 					Title:    fmt.Sprintf("%s is writable by %s", p, who),
 					Detail:   fmt.Sprintf("Mode %04o lets %s add their own key and log in as this account.", perm, who),
-					Fix:      &finding.Fix{Commands: []string{"chmod 600 " + p}},
 				})
 			}
 			data, err := readHead(env, p, maxSize(env))
@@ -311,10 +295,6 @@ func checkAuthorizedKeys(env *scan.Env, r *scan.Reporter, idx *fswalk.Index) {
 					Severity: finding.High,
 					Title:    fmt.Sprintf("weak %s key (%d bits) in %s", k.Type, k.Bits, p),
 					Detail:   fmt.Sprintf("Key %s on line %d: %s.", label, k.Line, why),
-					Fix: &finding.Fix{
-						Note:     "Ask the key owner for a new key and replace this line.",
-						Commands: []string{"ssh-keygen -t ed25519"},
-					},
 					Evidence: map[string]any{"fingerprint": k.Fingerprint, "line": k.Line, "bits": k.Bits},
 				})
 			}

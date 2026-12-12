@@ -47,7 +47,7 @@ and suspicious activity, checked by one static binary that never changes your sy
 ## Why vetctl
 
 - **One binary, no runtime.** A static Go binary for amd64, arm64 and armv7. No agent fleet, no database, no web UI required.
-- **Read-only.** vetctl reports and suggests fixes. It never changes the system on its own.
+- **Read-only.** vetctl reports what it finds. It never changes the system.
 - **Least privilege.** Scans run as root, then drop to an unprivileged user before writing reports or sending notifications.
 - **Free, open data only.** OSV.dev, distro security trackers, CISA KEV, EPSS, endoflife.date and public IP blocklists. No accounts or license keys required.
 - **Prioritised, not noisy.** A vulnerable package that is running and listening on `0.0.0.0` matters more than one that is installed and never started. Known-exploited (KEV) and likely-exploited (EPSS) CVEs rank above CVSS alone.
@@ -100,7 +100,7 @@ An optional **watcher** (`vetctl watch`, a small systemd or OpenRC service) reac
 ```sh
 vetctl scan [software...]  # run a scan (also what cron or the timer runs)
 vetctl status              # current open findings
-vetctl show <id>           # details and fix for one finding
+vetctl show <id>           # details for one finding
 vetctl accept <id>         # accept a risk, with a reason and optional expiry
 vetctl diff                # drift since the last scan
 vetctl report              # full report as text or JSON
@@ -108,7 +108,7 @@ vetctl versions            # export versions of everything: JSON, CSV, CycloneDX
 vetctl update              # self-update, verified with minisign
 ```
 
-Findings have short, stable IDs such as `a3f9c1`. Every finding carries a fix command or a config diff: inline with `vetctl scan --fix`, always with `vetctl show <id>`.
+Findings have short, stable IDs such as `a3f9c1`. `vetctl show <id>` explains a finding with its evidence and references.
 
 ### Exit codes
 

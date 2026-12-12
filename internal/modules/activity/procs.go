@@ -59,12 +59,8 @@ func checkProcesses(ctx context.Context, env *scan.Env, r *scan.Reporter, snap *
 			found++
 			r.Find(finding.Finding{
 				Check: "process.temp_dir", Subject: subject, Severity: finding.High,
-				Title:  fmt.Sprintf("process running from %s: %s", tempDir, p.Exe),
-				Detail: fmt.Sprintf("%s runs %s from a world-writable temporary directory. Legitimate software is rarely started from there; droppers and miners usually are.\nCommand line: %s", procDesc(p), p.Exe, cmdline(p)),
-				Fix: &finding.Fix{
-					Note:     "Inspect the process and binary before killing it (keep a copy for analysis).",
-					Commands: []string{fmt.Sprintf("ls -l /proc/%d/exe", p.PID), fmt.Sprintf("cp /proc/%d/exe /root/suspect-%d.bin", p.PID, p.PID), fmt.Sprintf("kill %d", p.PID)},
-				},
+				Title:    fmt.Sprintf("process running from %s: %s", tempDir, p.Exe),
+				Detail:   fmt.Sprintf("%s runs %s from a world-writable temporary directory. Legitimate software is rarely started from there; droppers and miners usually are.\nCommand line: %s", procDesc(p), p.Exe, cmdline(p)),
 				Evidence: map[string]any{"pid": p.PID, "uid": p.UID, "exe": p.Exe, "cmdline": cmdline(p)},
 			})
 		case p.ExeDeleted && p.Container == "":
@@ -79,12 +75,8 @@ func checkProcesses(ctx context.Context, env *scan.Env, r *scan.Reporter, snap *
 			found++
 			r.Find(finding.Finding{
 				Check: "process.deleted_exe", Subject: subject, Severity: finding.High,
-				Title:  fmt.Sprintf("process running a deleted binary: %s", p.Exe),
-				Detail: fmt.Sprintf("%s runs %s, which no longer exists on disk and does not belong to a package. Malware often deletes itself after starting.\nCommand line: %s", procDesc(p), p.Exe, cmdline(p)),
-				Fix: &finding.Fix{
-					Note:     "The binary can still be recovered from /proc while the process runs.",
-					Commands: []string{fmt.Sprintf("cp /proc/%d/exe /root/suspect-%d.bin", p.PID, p.PID), fmt.Sprintf("kill %d", p.PID)},
-				},
+				Title:    fmt.Sprintf("process running a deleted binary: %s", p.Exe),
+				Detail:   fmt.Sprintf("%s runs %s, which no longer exists on disk and does not belong to a package. Malware often deletes itself after starting.\nCommand line: %s", procDesc(p), p.Exe, cmdline(p)),
 				Evidence: map[string]any{"pid": p.PID, "uid": p.UID, "exe": p.Exe},
 			})
 		case len(p.Cmdline) > 0 && strings.HasPrefix(p.Cmdline[0], "[") && strings.HasSuffix(p.Cmdline[0], "]"):
@@ -93,7 +85,6 @@ func checkProcesses(ctx context.Context, env *scan.Env, r *scan.Reporter, snap *
 				Check: "process.fake_kthread", Subject: subject, Severity: finding.High,
 				Title:    fmt.Sprintf("process disguised as kernel thread %s", p.Cmdline[0]),
 				Detail:   fmt.Sprintf("%s calls itself %s, a kernel thread name, but runs the user space binary %s. Kernel threads have no executable; this is a common way to hide malware in ps output.", procDesc(p), p.Cmdline[0], p.Exe),
-				Fix:      &finding.Fix{Commands: []string{fmt.Sprintf("ls -l /proc/%d/exe", p.PID), fmt.Sprintf("cat /proc/%d/environ | tr '\\0' '\\n'", p.PID)}},
 				Evidence: map[string]any{"pid": p.PID, "exe": p.Exe, "argv0": p.Cmdline[0]},
 			})
 		}
@@ -149,12 +140,8 @@ func checkMiners(ctx context.Context, env *scan.Env, r *scan.Reporter, snap *pro
 		flagged[p.PID] = true
 		r.Find(finding.Finding{
 			Check: "miner.signature", Subject: p.Comm + " " + p.Exe, Severity: finding.Critical,
-			Title:  fmt.Sprintf("crypto miner running: %s", p.Comm),
-			Detail: fmt.Sprintf("%s looks like a cryptocurrency miner (%s).\nExecutable: %s\nCommand line: %s", procDesc(p), why, p.Exe, cmdline(p)),
-			Fix: &finding.Fix{
-				Note:     "Miners usually arrive through a compromised service or weak credentials. Kill it, then find how it got in and how it persists (cron, systemd, authorized_keys).",
-				Commands: []string{fmt.Sprintf("kill -9 %d", p.PID), "crontab -l; ls -la /etc/cron.d", "systemctl list-units --type=service --state=running"},
-			},
+			Title:    fmt.Sprintf("crypto miner running: %s", p.Comm),
+			Detail:   fmt.Sprintf("%s looks like a cryptocurrency miner (%s).\nExecutable: %s\nCommand line: %s", procDesc(p), why, p.Exe, cmdline(p)),
 			Evidence: map[string]any{"pid": p.PID, "exe": p.Exe, "cmdline": cmdline(p), "reason": why},
 		})
 	}
@@ -183,7 +170,6 @@ func checkMiners(ctx context.Context, env *scan.Env, r *scan.Reporter, snap *pro
 				Check: "miner.behaviour", Subject: p.Comm + " " + p.Exe, Severity: finding.High,
 				Title:    fmt.Sprintf("possible crypto miner: %s at %.0f%% CPU, connected to %s", p.Comm, usage[pid], conns[0]),
 				Detail:   fmt.Sprintf("%s uses %.0f%% CPU and is connected to %s, a port typically used by mining pools.\nExecutable: %s\nCommand line: %s", procDesc(p), usage[pid], strings.Join(conns, ", "), p.Exe, cmdline(p)),
-				Fix:      &finding.Fix{Commands: []string{fmt.Sprintf("ls -l /proc/%d/exe", pid), fmt.Sprintf("kill %d", pid)}},
 				Evidence: map[string]any{"pid": pid, "cpu_percent": usage[pid], "connections": conns},
 			})
 		}
@@ -266,12 +252,8 @@ func checkBlocklist(ctx context.Context, env *scan.Env, r *scan.Reporter, snap *
 		peer := ip.String() + ":" + strconv.Itoa(s.RemotePort)
 		r.Find(finding.Finding{
 			Check: "blocklist.connection", Subject: key, Severity: finding.Critical,
-			Title:  fmt.Sprintf("connection to blocklisted IP %s by %s", peer, name),
-			Detail: fmt.Sprintf("%s (PID %d) has an established connection to %s, which is listed in %s. Blocklisted addresses are botnet command and control servers, malware hosts and hijacked networks.", name, pid, peer, list),
-			Fix: &finding.Fix{
-				Note:     "Find out what the process is and why it talks to this address. Block the address while you investigate.",
-				Commands: []string{fmt.Sprintf("ls -l /proc/%d/exe", pid), "ss -tnp dst " + ip.String(), "iptables -I OUTPUT -d " + ip.String() + " -j DROP"},
-			},
+			Title:    fmt.Sprintf("connection to blocklisted IP %s by %s", peer, name),
+			Detail:   fmt.Sprintf("%s (PID %d) has an established connection to %s, which is listed in %s. Blocklisted addresses are botnet command and control servers, malware hosts and hijacked networks.", name, pid, peer, list),
 			Evidence: map[string]any{"remote": peer, "list": list, "pid": pid, "process": name},
 		})
 	}
@@ -312,12 +294,8 @@ func checkCanaries(env *scan.Env, r *scan.Reporter) {
 		}
 		r.Find(finding.Finding{
 			Check: "canary." + string(res.Status), Subject: res.Entry.Path, Severity: sev,
-			Title:  fmt.Sprintf("canary file %s: %s", res.Status, res.Entry.Path),
-			Detail: fmt.Sprintf("The decoy file %s was %s (%s). Nothing legitimate should touch it, so someone may be looking for credentials on this host. Backup and indexing tools that read every file can also trigger this: exclude the canaries from them.", res.Entry.Path, res.Status, res.Detail),
-			Fix: &finding.Fix{
-				Note:     "Check who was logged in and which processes ran at that time. After investigating, recreate the canary.",
-				Commands: []string{"last -n 20", "journalctl --since '-1 day' _COMM=sshd", "sudo vetctl canary create"},
-			},
+			Title:    fmt.Sprintf("canary file %s: %s", res.Status, res.Entry.Path),
+			Detail:   fmt.Sprintf("The decoy file %s was %s (%s). Nothing legitimate should touch it, so someone may be looking for credentials on this host. Backup and indexing tools that read every file can also trigger this: exclude the canaries from them.", res.Entry.Path, res.Status, res.Detail),
 			Evidence: map[string]any{"status": string(res.Status), "detail": res.Detail},
 		})
 	}

@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Arne K.
 SPDX-License-Identifier: CC-BY-NC-4.0
 -->
 
-# Findings, fixes and accepted risks
+# Findings and accepted risks
 
 ## Severities
 
@@ -24,14 +24,14 @@ keeps the same ID from scan to scan, which is what makes change detection,
 deduplicated notifications and accepted risks work. Any unique prefix of three
 or more characters works too: `vetctl show a3f`.
 
-## Fixes
+## Details
 
-Every finding carries a fix: a command, a config diff, or a note when there is
-no single command. vetctl never runs fixes itself.
+`vetctl show <id>` prints everything about one finding: the explanation,
+the evidence vetctl collected and references for further reading. vetctl
+only reports; deciding on and applying a change is up to you.
 
 ```sh
-vetctl show a3f9c1        # always shows the fix
-sudo vetctl scan --fix    # inline under every finding
+vetctl show a3f9c1
 ```
 
 ## Accepting a risk

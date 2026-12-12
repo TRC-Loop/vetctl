@@ -6,7 +6,6 @@ package vulns
 import (
 	"context"
 	"fmt"
-	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -98,24 +97,6 @@ func depFinding(p *prioritizer, d inventory.Dependency, vs []feeds.Vuln) finding
 		len(a.ordered), plural(len(a.ordered), "vulnerability", "vulnerabilities"))
 	b.WriteString(p.vulnLines(a.ordered, 15))
 
-	fix := &finding.Fix{}
-	dir := path.Dir(d.File)
-	if a.fixed != "" {
-		fix.Note = fmt.Sprintf("Update %s to %s or later in %s, then rebuild and redeploy the application.", d.Name, a.fixed, d.File)
-		switch d.Ecosystem {
-		case "npm":
-			fix.Commands = []string{fmt.Sprintf("cd %s && npm install %s@%s", dir, d.Name, a.fixed)}
-		case "PyPI":
-			fix.Commands = []string{fmt.Sprintf("pip install '%s>=%s'", d.Name, a.fixed)}
-			fix.Note += " Pin the new version in requirements.txt."
-		case "Go":
-			fix.Commands = []string{fmt.Sprintf("cd %s && go get %s@%s && go mod tidy", dir, d.Name, a.fixed)}
-		case "crates.io":
-			fix.Commands = []string{fmt.Sprintf("cd %s && cargo update -p %s --precise %s", dir, d.Name, strings.TrimPrefix(a.fixed, "v"))}
-		}
-	} else {
-		fix.Note = "No fixed version is published yet. Check the advisories for workarounds."
-	}
 	ids := []string{}
 	for _, v := range a.ordered {
 		ids = append(ids, displayID(v))
@@ -140,7 +121,6 @@ func depFinding(p *prioritizer, d inventory.Dependency, vs []feeds.Vuln) finding
 		Severity:   a.sev,
 		Title:      title,
 		Detail:     b.String(),
-		Fix:        fix,
 		Tags:       a.tags,
 		Evidence:   ev,
 		References: refs,

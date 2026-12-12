@@ -72,24 +72,18 @@ func checkFill(env *scan.Env, r *scan.Reporter, mounts []fswalk.Mount) {
 		pct := int((used*100 + denom - 1) / denom) // round up like df
 		freeBytes := st.Bavail * st.Bsize
 		ev := map[string]any{"used_percent": pct, "free_bytes": freeBytes, "fstype": m.FSType, "device": m.Device}
-		fix := &finding.Fix{
-			Commands: []string{
-				fmt.Sprintf("du -xh --max-depth=2 %s 2>/dev/null | sort -h | tail -20", m.Point),
-			},
-			Note: "Common space hogs: old logs (journalctl --vacuum-size=500M), package caches, Docker images (docker system df), old backups.",
-		}
 		switch {
 		case pct >= cfg.FillCrit:
 			r.Find(finding.Finding{
 				Check: "fs.fill", Subject: m.Point, Severity: finding.High,
 				Title:    fmt.Sprintf("%s is %d%% full (%s free)", m.Point, pct, humanBytes(freeBytes)),
-				Evidence: ev, Fix: fix,
+				Evidence: ev,
 			})
 		case pct >= cfg.FillWarn:
 			r.Find(finding.Finding{
 				Check: "fs.fill", Subject: m.Point, Severity: finding.Medium,
 				Title:    fmt.Sprintf("%s is %d%% full (%s free)", m.Point, pct, humanBytes(freeBytes)),
-				Evidence: ev, Fix: fix,
+				Evidence: ev,
 			})
 		default:
 			r.Pass("fs.fill", fmt.Sprintf("%s %d%% used", m.Point, pct))
@@ -102,9 +96,6 @@ func checkFill(env *scan.Env, r *scan.Reporter, mounts []fswalk.Mount) {
 					Title:    fmt.Sprintf("%s: %d%% of inodes used", m.Point, ipct),
 					Detail:   "Running out of inodes prevents new files even when space is free. Usually many small files (caches, mail queues, sessions) are the cause.",
 					Evidence: map[string]any{"inodes": st.Files, "free_inodes": st.Ffree},
-					Fix: &finding.Fix{Commands: []string{
-						fmt.Sprintf("find %s -xdev -type f | cut -d/ -f2-4 | sort | uniq -c | sort -n | tail -20", m.Point),
-					}},
 				})
 			}
 		}

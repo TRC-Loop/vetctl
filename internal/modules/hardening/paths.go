@@ -47,7 +47,6 @@ func checkSensitivePaths(_ context.Context, env *scan.Env, r *scan.Reporter) {
 			Severity: finding.High,
 			Title:    fmt.Sprintf("%s is world-writable (mode %04o)", p, st.Mode().Perm()),
 			Detail:   fmt.Sprintf("Every local user can change the %s %s, which is listed as sensitive in hardening.sensitive_paths.", kind, p),
-			Fix:      &finding.Fix{Commands: []string{"chmod o-w " + p}},
 		})
 	}
 }

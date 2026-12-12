@@ -244,24 +244,12 @@ func checkPublicPorts(env *scan.Env, r *scan.Reporter, listen []listener, fw fir
 			detail += fmt.Sprintf(" %s allows this port.", fw.FirewallName())
 		}
 		detail += "\nIf the port should be public, add it to surface.allowed_public_ports."
-		fix := &finding.Fix{
-			Note: "Bind the service to 127.0.0.1 (or a private interface) if only local clients need it, or block the port in the firewall.",
-			Commands: []string{
-				fmt.Sprintf("ss -tulpn 'sport = :%d'", l.Port),
-			},
-		}
-		if fw.FirewallName() == "firewalld" {
-			fix.Commands = append(fix.Commands, fmt.Sprintf("firewall-cmd --permanent --remove-port=%d/%s && firewall-cmd --reload", l.Port, l.Proto))
-		} else {
-			fix.Commands = append(fix.Commands, fmt.Sprintf("ufw deny %d/%s", l.Port, l.Proto))
-		}
 		r.Find(finding.Finding{
 			Check:    check,
 			Subject:  subject,
 			Severity: sev,
 			Title:    fmt.Sprintf("%s listening on %s:%d%s", name, l.addr(), l.Port, protoSuffix(l.Proto)),
 			Detail:   detail,
-			Fix:      fix,
 			Evidence: map[string]any{"process": name, "addresses": ipStrings(l.Addrs), "port": l.Port, "proto": l.Proto},
 		})
 	}

@@ -155,16 +155,11 @@ func evaluateBackup(env *scan.Env, r *scan.Reporter, tool string, b config.Backu
 	if maxAge <= 0 {
 		maxAge = defaultMaxAge
 	}
-	listCmd := "restic snapshots --latest 1"
-	if tool == "borg" {
-		listCmd = "borg list --last 1 " + b.Repository
-	}
 	if latest.IsZero() {
 		r.Find(finding.Finding{
 			Check: "backup.none", Subject: subject, Severity: finding.Critical,
 			Title:  fmt.Sprintf("%s backup %s has no snapshots", tool, name),
 			Detail: "The repository is reachable but contains no backups.",
-			Fix:    &finding.Fix{Commands: []string{listCmd}, Note: "Check that the backup job runs (systemctl list-timers, crontab -l) and writes to this repository."},
 		})
 		return
 	}
@@ -175,7 +170,6 @@ func evaluateBackup(env *scan.Env, r *scan.Reporter, tool string, b config.Backu
 			Title:    fmt.Sprintf("%s backup %s is %s old (max %s)", tool, name, humanAge(age), humanAge(maxAge)),
 			Detail:   fmt.Sprintf("The newest snapshot is from %s.", latest.Local().Format("2006-01-02 15:04")),
 			Evidence: map[string]any{"latest": latest, "max_age": maxAge.String()},
-			Fix:      &finding.Fix{Commands: []string{listCmd}, Note: "Check the backup job's logs (journalctl -u <backup unit>) and that it still runs."},
 		})
 		return
 	}

@@ -25,7 +25,6 @@ func newScanCmd(a *app) *cobra.Command {
 	var (
 		opts        scanrun.Options
 		deep        bool
-		fix         bool
 		allFindings bool
 		moduleList  []string
 	)
@@ -44,7 +43,7 @@ The live log and progress bar are written to stderr and only shown at an
 interactive terminal. The findings list and summary go to stdout.`,
 		Example: `  sudo vetctl scan                      # full scan
   sudo vetctl scan nginx npm            # only nginx and Nginx Proxy Manager
-  sudo vetctl scan --deep --fix         # everything, with fix commands
+  sudo vetctl scan --deep               # everything, including images and the whole disk
   sudo vetctl scan --json | jq '.summary'`,
 		Args: cobra.ArbitraryArgs,
 		ValidArgsFunction: func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
@@ -92,7 +91,7 @@ interactive terminal. The findings list and summary go to stdout.`,
 			} else {
 				s := a.style(a.stdout)
 				if !a.quiet || a.verbose {
-					ui.Findings(a.stdout, s, rep.Findings, rep.Passed, ui.ListOptions{Fix: fix, AllFindings: allFindings, ShowIDs: true})
+					ui.Findings(a.stdout, s, rep.Findings, rep.Passed, ui.ListOptions{AllFindings: allFindings, ShowIDs: true})
 				}
 				ui.Summary(a.stdout, s, rep)
 				es := a.style(a.stderr)
@@ -100,8 +99,8 @@ interactive terminal. The findings list and summary go to stdout.`,
 				if res.ReportPath != "" {
 					fmt.Fprintf(a.stderr, "Report saved to %s\n", res.ReportPath)
 				}
-				if rep.Summary.Total() > 0 && !fix {
-					fmt.Fprintln(a.stderr, es.Dim("Details and fixes: vetctl show <id>"))
+				if rep.Summary.Total() > 0 {
+					fmt.Fprintln(a.stderr, es.Dim("Details: vetctl show <id>"))
 				}
 			}
 			a.exit = exitcode.ForScan(cfg.General.ExitCodes, rep.Summary.Max())
@@ -112,7 +111,6 @@ interactive terminal. The findings list and summary go to stdout.`,
 	f.BoolVar(&opts.Scan.DockerDeep, "docker-deep", false, "also scan packages inside every Docker image")
 	f.BoolVar(&opts.Scan.FSDeep, "fs-deep", false, "walk the whole filesystem instead of high-risk directories")
 	f.BoolVar(&deep, "deep", false, "enable all deep scans (--docker-deep --fs-deep)")
-	f.BoolVar(&fix, "fix", false, "show the fix command or config diff under each finding")
 	f.BoolVar(&allFindings, "all-findings", false, "also list passed checks")
 	f.StringSliceVarP(&moduleList, "module", "m", nil, "only run these modules ("+strings.Join(modules.Names(), ", ")+")")
 	f.StringVar(&opts.ReportDir, "report-dir", "", "write the report here instead of general.report_dir")

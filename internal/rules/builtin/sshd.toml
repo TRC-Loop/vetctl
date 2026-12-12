@@ -13,13 +13,6 @@ description = """
 Root can log in over SSH with a password. Attackers try root first, and a
 successful guess gives full control without leaving a trail of which admin
 logged in. Allow root only with keys, or not at all, and use sudo."""
-fix = ["sshd -t && systemctl reload ssh || systemctl reload sshd"]
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
--PermitRootLogin yes
-+PermitRootLogin prohibit-password"""
-fix_note = "Check that a non-root admin account with sudo and an SSH key works before reloading."
 references = ["https://man.openbsd.org/sshd_config#PermitRootLogin"]
 [rule.sshd]
 key = "permitrootlogin"
@@ -34,13 +27,6 @@ severity = "high"
 description = """
 SSH accepts passwords, so anyone on the internet can try to guess them.
 Key based login is not affected by password guessing."""
-fix = ["sshd -t && systemctl reload ssh || systemctl reload sshd"]
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
--PasswordAuthentication yes
-+PasswordAuthentication no"""
-fix_note = "Make sure every user who logs in over SSH has a working key first. Drop-in files in /etc/ssh/sshd_config.d/ can override the main file."
 references = ["https://man.openbsd.org/sshd_config#PasswordAuthentication"]
 [rule.sshd]
 key = "passwordauthentication"
@@ -56,12 +42,6 @@ description = """
 Keyboard-interactive authentication usually ends up asking for the account
 password through PAM, which re-enables password guessing even when
 PasswordAuthentication is off. Keep it on only for real second factors."""
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
--KbdInteractiveAuthentication yes
-+KbdInteractiveAuthentication no"""
-fix_note = "Leave it enabled if you use a PAM based second factor (TOTP)."
 references = ["https://man.openbsd.org/sshd_config#KbdInteractiveAuthentication"]
 [rule.sshd]
 key = "kbdinteractiveauthentication"
@@ -74,12 +54,6 @@ title = "sshd: PermitEmptyPasswords no"
 finding = "sshd: PermitEmptyPasswords {value}"
 severity = "critical"
 description = "Accounts without a password can log in over SSH."
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
--PermitEmptyPasswords yes
-+PermitEmptyPasswords no"""
-fix = ["sshd -t && systemctl reload ssh || systemctl reload sshd"]
 references = ["https://man.openbsd.org/sshd_config#PermitEmptyPasswords"]
 [rule.sshd]
 key = "permitemptypasswords"
@@ -94,11 +68,6 @@ severity = "low"
 description = """
 X11 forwarding is rarely needed on servers and lets a compromised server
 reach into the X session of a connecting client."""
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
--X11Forwarding yes
-+X11Forwarding no"""
 references = ["https://man.openbsd.org/sshd_config#X11Forwarding"]
 [rule.sshd]
 key = "x11forwarding"
@@ -111,10 +80,6 @@ title = "sshd: MaxAuthTries is 4 or lower"
 finding = "sshd: MaxAuthTries {value}"
 severity = "low"
 description = "Many authentication attempts per connection make guessing cheaper."
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
-+MaxAuthTries 4"""
 references = ["https://man.openbsd.org/sshd_config#MaxAuthTries"]
 [rule.sshd]
 key = "maxauthtries"
@@ -130,10 +95,6 @@ severity = "low"
 description = """
 A long or unlimited (0) login grace time lets clients hold unauthenticated
 connections open, which helps connection exhaustion attacks."""
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
-+LoginGraceTime 60"""
 references = ["https://man.openbsd.org/sshd_config#LoginGraceTime"]
 [rule.sshd]
 key = "logingracetime"
@@ -150,11 +111,6 @@ description = """
 The server offers CBC mode, 3DES, Blowfish, CAST or RC4 ciphers. These are
 obsolete and some allow plaintext recovery attacks. Modern clients all
 support AES-GCM, AES-CTR and ChaCha20-Poly1305."""
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
-+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr"""
-fix = ["sshd -t && systemctl reload ssh || systemctl reload sshd"]
 references = ["https://man.openbsd.org/sshd_config#Ciphers"]
 [rule.sshd]
 key = "ciphers"
@@ -167,11 +123,6 @@ title = "sshd: no weak MACs offered"
 finding = "sshd: weak MACs offered: {value}"
 severity = "medium"
 description = "The server offers MD5 based or truncated (96 or 64 bit) message authentication codes."
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
-+MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-512,hmac-sha2-256"""
-fix = ["sshd -t && systemctl reload ssh || systemctl reload sshd"]
 references = ["https://man.openbsd.org/sshd_config#MACs"]
 [rule.sshd]
 key = "macs"
@@ -184,11 +135,6 @@ title = "sshd: no SHA-1 key exchange offered"
 finding = "sshd: weak key exchange offered: {value}"
 severity = "medium"
 description = "The server offers Diffie-Hellman key exchange with SHA-1 or the 1024 bit group 1."
-fix_diff = """
---- /etc/ssh/sshd_config
-+++ /etc/ssh/sshd_config
-+KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha256"""
-fix = ["sshd -t && systemctl reload ssh || systemctl reload sshd"]
 references = ["https://man.openbsd.org/sshd_config#KexAlgorithms"]
 [rule.sshd]
 key = "kexalgorithms"

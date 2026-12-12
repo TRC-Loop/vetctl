@@ -153,11 +153,6 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 			Detail: "The Nginx Proxy Manager admin interface is published on " + where + ". It controls every proxy host and certificate, " +
 				"and fresh installs start with well known default credentials. Reach it through an SSH tunnel or VPN instead, " +
 				"or set apps.npm.admin_public_ok if a firewall in front of the host already restricts it.",
-			Fix: &finding.Fix{
-				Note:     "Bind the admin port to localhost in your compose file and use an SSH tunnel (ssh -L 8181:127.0.0.1:81 host):",
-				Diff:     "  ports:\n    - \"80:80\"\n    - \"443:443\"\n-   - \"81:81\"\n+   - \"127.0.0.1:81:81\"",
-				Commands: []string{"docker compose up -d " + name},
-			},
 			References: []string{npmDocs + "setup/"},
 		})
 	} else {
@@ -181,12 +176,8 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 		}
 		rs.find(finding.Finding{
 			Check: "npm.outdated", Subject: subj("outdated"), Severity: finding.Medium,
-			Title:  title,
-			Detail: detail,
-			Fix: &finding.Fix{
-				Diff:     fmt.Sprintf("- image: %s\n+ image: jc21/nginx-proxy-manager:<release>", ref),
-				Commands: []string{"docker compose pull " + name, "docker compose up -d " + name},
-			},
+			Title:      title,
+			Detail:     detail,
 			References: []string{"https://github.com/NginxProxyManager/nginx-proxy-manager/releases"},
 		})
 	} else {
@@ -199,13 +190,11 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 	for _, h := range hosts {
 		l := h.label()
 		hs := func(check string) string { return "npm:" + name + ":" + l + ":" + check }
-		edit := &finding.Fix{Note: "In the Nginx Proxy Manager admin UI, edit the proxy host " + l + " and open the SSL tab."}
 		if h.SSLCert == "" {
 			rs.find(finding.Finding{
 				Check: "npm.no_ssl", Subject: hs("no_ssl"), Severity: finding.Medium,
 				Title:  who + ": proxy host " + l + " has no SSL certificate",
 				Detail: "Traffic to " + strings.Join(h.Names, ", ") + " is served over plain HTTP, including any logins.",
-				Fix:    &finding.Fix{Note: "Edit the proxy host " + l + ", SSL tab: request a new Let's Encrypt certificate and enable Force SSL and HSTS."},
 			})
 		} else {
 			certs[h.SSLCert] = append(certs[h.SSLCert], l)
@@ -214,7 +203,6 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 					Check: "npm.force_ssl", Subject: hs("force_ssl"), Severity: finding.Medium,
 					Title:  who + ": proxy host " + l + " does not force SSL",
 					Detail: "The host also answers on plain HTTP instead of redirecting to HTTPS.",
-					Fix:    &finding.Fix{Note: edit.Note + " Enable \"Force SSL\"."},
 				})
 			} else {
 				rs.pass("npm.force_ssl", who+": "+l+" forces SSL")
@@ -224,7 +212,6 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 					Check: "npm.hsts", Subject: hs("hsts"), Severity: finding.Low,
 					Title:  who + ": proxy host " + l + " has HSTS disabled",
 					Detail: "Without HSTS, browsers can be downgraded to plain HTTP on first contact.",
-					Fix:    &finding.Fix{Note: edit.Note + " Enable \"HSTS Enabled\"."},
 				})
 			}
 		}
@@ -232,7 +219,6 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 			rs.find(finding.Finding{
 				Check: "npm.block_exploits", Subject: hs("block_exploits"), Severity: finding.Low,
 				Title: who + ": proxy host " + l + " does not block common exploits",
-				Fix:   &finding.Fix{Note: "Edit the proxy host " + l + ", Details tab: enable \"Block Common Exploits\"."},
 			})
 		}
 		if h.adminish() && !h.Access {
@@ -241,8 +227,6 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 				Title: who + ": admin interface " + l + " has no access list",
 				Detail: "The name suggests an administration interface, and it is reachable by anyone without an extra layer of protection. " +
 					"Its own login may be the only barrier.",
-				Fix: &finding.Fix{Note: "Create an access list (Access Lists menu) that allows your IP ranges or requires basic auth, " +
-					"then select it on the proxy host " + l + "."},
 				References: []string{npmDocs + "advanced-config/"},
 			})
 		}
@@ -283,12 +267,8 @@ func analyzeNPM(f npmFacts, cfg config.AppNPM, now time.Time) results {
 		}
 		rs.find(finding.Finding{
 			Check: "npm.certificate", Subject: subj("cert:" + p), Severity: sev,
-			Title:  fmt.Sprintf("%s: certificate for %s %s", who, truncList(certs[p], 2), msg),
-			Detail: detail,
-			Fix: &finding.Fix{
-				Note:     "Renew the certificate in the admin UI (SSL Certificates, Renew Now) and check the logs:",
-				Commands: []string{"docker logs --tail 100 " + name, "docker exec " + name + " tail -n 50 /data/logs/letsencrypt-requests.log"},
-			},
+			Title:    fmt.Sprintf("%s: certificate for %s %s", who, truncList(certs[p], 2), msg),
+			Detail:   detail,
 			Evidence: map[string]any{"not_after": cert.NotAfter.Format(time.RFC3339), "issuer": cert.Issuer.CommonName},
 		})
 	}

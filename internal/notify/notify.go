@@ -208,7 +208,7 @@ func findingMessage(host string, f finding.Finding) Message {
 	if f.Detail != "" {
 		b.WriteString("\n" + f.Detail + "\n")
 	}
-	fmt.Fprintf(&b, "\nDetails and fix: vetctl show %s", f.ID)
+	fmt.Fprintf(&b, "\nDetails: vetctl show %s", f.ID)
 	return Message{
 		Title:    fmt.Sprintf("%s %s: %s", f.Severity.Upper(), host, f.Title),
 		Body:     b.String(),

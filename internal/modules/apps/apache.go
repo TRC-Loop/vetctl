@@ -22,7 +22,6 @@ const apacheDocs = "https://httpd.apache.org/docs/2.4/mod/"
 type apacheInstance struct {
 	Label    string
 	Version  string
-	Ctl      string // apachectl, apache2ctl or httpd, for fix commands
 	Config   *ApacheConfig
 	ReadFile func(p string) ([]byte, error)
 }
@@ -109,7 +108,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 		who = "apache (" + strings.TrimPrefix(in.Label, "container/") + ")"
 	}
 	subj := func(check string) string { return "apache:" + in.Label + ":" + check }
-	reload := in.Ctl + " configtest && " + in.Ctl + " graceful"
 	globals := cfg.globals()
 
 	tokens := "Full"
@@ -121,7 +119,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Check: "apache.server_tokens", Subject: subj("server_tokens"), Severity: finding.Medium,
 			Title:      who + ": ServerTokens " + tokens + " (version disclosed)",
 			Detail:     "Apache sends its version, OS and module versions in the Server header, which helps attackers pick exploits.",
-			Fix:        &finding.Fix{Diff: "- ServerTokens " + tokens + "\n+ ServerTokens Prod", Commands: []string{reload}},
 			References: []string{apacheDocs + "core.html#servertokens"},
 		})
 	} else {
@@ -131,7 +128,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 		rs.find(finding.Finding{
 			Check: "apache.server_signature", Subject: subj("server_signature"), Severity: finding.Low,
 			Title: who + ": ServerSignature " + v[0] + " (version on error pages)",
-			Fix:   &finding.Fix{Diff: "- ServerSignature " + v[0] + "\n+ ServerSignature Off", Commands: []string{reload}},
 		})
 	} else {
 		rs.pass("apache.server_signature", who+": ServerSignature Off")
@@ -145,7 +141,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Check: "apache.trace", Subject: subj("trace"), Severity: finding.Medium,
 			Title:      who + ": TRACE method enabled",
 			Detail:     "HTTP TRACE echoes requests back and has been used in cross-site tracing attacks. It is on by default.",
-			Fix:        &finding.Fix{Diff: "+ TraceEnable Off", Commands: []string{reload}},
 			References: []string{apacheDocs + "core.html#traceenable"},
 		})
 	} else {
@@ -183,7 +178,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Check: "apache.indexes", Subject: subj("indexes"), Severity: finding.Medium,
 			Title:      who + ": directory listing enabled (Options Indexes)",
 			Detail:     "Directory listings expose file names such as backups and config files. At: " + truncList(indexes, 6),
-			Fix:        &finding.Fix{Diff: "- Options Indexes FollowSymLinks\n+ Options -Indexes +FollowSymLinks", Commands: []string{reload}},
 			References: []string{apacheDocs + "core.html#options"},
 		})
 	} else {
@@ -194,7 +188,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Check: "apache.allowoverride_root", Subject: subj("allowoverride_root"), Severity: finding.Low,
 			Title:  who + ": AllowOverride All on <Directory />",
 			Detail: ".htaccess files anywhere on the filesystem can change the server configuration.",
-			Fix:    &finding.Fix{Diff: "  <Directory />\n-     AllowOverride All\n+     AllowOverride None\n      Require all denied\n  </Directory>"},
 		})
 	}
 
@@ -233,7 +226,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Check: "apache.status", Subject: subj("status"), Severity: finding.Medium,
 			Title:      who + ": " + exposed[0][:strings.Index(exposed[0], " ")] + " reachable without access control",
 			Detail:     "Status pages reveal client IPs, requested URLs and server internals. Found: " + truncList(exposed, 4),
-			Fix:        &finding.Fix{Diff: "  <Location /server-status>\n      SetHandler server-status\n+     Require local\n  </Location>", Commands: []string{reload}},
 			References: []string{apacheDocs + "mod_status.html"},
 		})
 	}
@@ -295,7 +287,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Title: who + ": legacy TLS protocols enabled",
 			Detail: "TLS 1.0, TLS 1.1 and SSL are deprecated (RFC 8996). OpenSSL 3 may already refuse them at its default security level, " +
 				"but the configuration still allows them. Affected: " + truncList(weakProto, 6),
-			Fix:        &finding.Fix{Diff: "- SSLProtocol all -SSLv3\n+ SSLProtocol -all +TLSv1.2 +TLSv1.3", Commands: []string{reload}},
 			References: []string{"https://ssl-config.mozilla.org/#server=apache", apacheDocs + "mod_ssl.html#sslprotocol"},
 		})
 	} else if tlsCount > 0 {
@@ -304,11 +295,8 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 	if len(weakCipher) > 0 {
 		rs.find(finding.Finding{
 			Check: "apache.ssl_ciphers", Subject: subj("ssl_ciphers"), Severity: finding.High,
-			Title:  who + ": weak TLS ciphers enabled",
-			Detail: "The cipher list allows broken algorithms (RC4, DES, 3DES, MD5, NULL or EXPORT). Affected: " + truncList(weakCipher, 6),
-			Fix: &finding.Fix{Note: "Use the Mozilla intermediate configuration:",
-				Diff:     "+ SSLCipherSuite ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305\n+ SSLHonorCipherOrder off",
-				Commands: []string{reload}},
+			Title:      who + ": weak TLS ciphers enabled",
+			Detail:     "The cipher list allows broken algorithms (RC4, DES, 3DES, MD5, NULL or EXPORT). Affected: " + truncList(weakCipher, 6),
 			References: []string{"https://ssl-config.mozilla.org/#server=apache"},
 		})
 	} else if tlsCount > 0 {
@@ -319,9 +307,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Check: "apache.hsts", Subject: subj("hsts"), Severity: finding.Medium,
 			Title:  fmt.Sprintf("%s: %d TLS %s without HSTS", who, len(noHSTS), plural(len(noHSTS), "virtual host", "virtual hosts")),
 			Detail: "Without Strict-Transport-Security, browsers can be downgraded to plain HTTP on first contact. Affected: " + truncList(noHSTS, 8),
-			Fix: &finding.Fix{Note: "Needs mod_headers (a2enmod headers on Debian and Ubuntu).",
-				Diff:     "  <VirtualHost *:443>\n+     Header always set Strict-Transport-Security \"max-age=63072000\"",
-				Commands: []string{reload}},
 		})
 	} else if tlsCount > 0 {
 		rs.pass("apache.hsts", who+": HSTS set on TLS virtual hosts")
@@ -353,7 +338,6 @@ func analyzeApache(in apacheInstance, warnDays int, now time.Time) results {
 			Check: "apache.certificate", Subject: subj("cert:" + p), Severity: sev,
 			Title:    fmt.Sprintf("%s: certificate %s %s", who, path.Base(path.Dir(p))+"/"+path.Base(p), msg),
 			Detail:   fmt.Sprintf("Certificate %s used by %s %s.", p, certs[p], msg),
-			Fix:      &finding.Fix{Note: "Renew the certificate and reload Apache. For Let's Encrypt:", Commands: []string{"certbot renew", reload}},
 			Evidence: map[string]any{"not_after": cert.NotAfter.Format(time.RFC3339), "issuer": cert.Issuer.CommonName},
 		})
 	}
@@ -423,7 +407,7 @@ func (st *run) checkApache() int {
 		if _, ok := env.Run.LookPath(ctl); !ok {
 			continue
 		}
-		in := apacheInstance{Label: "host", Ctl: ctl, ReadFile: env.FS.ReadFile}
+		in := apacheInstance{Label: "host", ReadFile: env.FS.ReadFile}
 		var root, conf string
 		if res, err := env.Run.Run(st.ctx, ctl, "-V"); err == nil {
 			in.Version, root, conf = parseApacheV(string(res.Stdout) + string(res.Stderr))
@@ -499,7 +483,6 @@ func (st *run) containerApache(c docker.ContainerJSON) (apacheInstance, bool) {
 	id := c.ID
 	in := apacheInstance{
 		Label: "container/" + containerName(c),
-		Ctl:   "docker exec " + containerName(c) + " apachectl",
 		ReadFile: func(p string) ([]byte, error) {
 			return st.api.ReadFile(st.ctx, id, p, 1<<20)
 		},

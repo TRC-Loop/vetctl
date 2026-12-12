@@ -183,10 +183,6 @@ func (w *Watcher) handle(ctx context.Context, n *inotify, wt watch, mask uint32,
 			Check: "canary", Subject: wt.path, Severity: finding.Critical,
 			Title:  fmt.Sprintf("canary file %s: %s", what, wt.path),
 			Detail: fmt.Sprintf("The decoy file %s was just %s. Nothing legitimate should touch it; someone may be looking for credentials on this host.", wt.path, what),
-			Fix: &finding.Fix{
-				Note:     "Check who is logged in and which processes are running right now.",
-				Commands: []string{"who -a", "ps auxf", "ss -tnp"},
-			},
 		})
 	case kindKeysDir:
 		if !strings.HasPrefix(name, "authorized_keys") || mask&(unix.IN_CLOSE_WRITE|unix.IN_MOVED_TO|unix.IN_CREATE) == 0 {
@@ -196,7 +192,6 @@ func (w *Watcher) handle(ctx context.Context, n *inotify, wt watch, mask uint32,
 			Check: "authorized_keys", Subject: full, Severity: finding.High,
 			Title:  fmt.Sprintf("authorized_keys changed for %s", wt.user),
 			Detail: fmt.Sprintf("%s was just written. If you did not add a key, an attacker may have added their own to keep access.", full),
-			Fix:    &finding.Fix{Commands: []string{"ssh-keygen -lf " + full}},
 		})
 	case kindCronDir, kindCronFile:
 		if mask&(unix.IN_CLOSE_WRITE|unix.IN_MOVED_TO|unix.IN_CREATE) == 0 || strings.HasPrefix(name, ".") || strings.HasSuffix(name, "~") {
@@ -206,7 +201,6 @@ func (w *Watcher) handle(ctx context.Context, n *inotify, wt watch, mask uint32,
 			Check: "cron", Subject: full, Severity: finding.Medium,
 			Title:  "cron changed: " + full,
 			Detail: fmt.Sprintf("%s was just created or changed. Cron is a common way to make malware persistent.", full),
-			Fix:    &finding.Fix{Commands: []string{"cat " + full}},
 		})
 	case kindSUIDDir:
 		if mask&unix.IN_ISDIR != 0 {
@@ -226,7 +220,6 @@ func (w *Watcher) handle(ctx context.Context, n *inotify, wt watch, mask uint32,
 			Check: "suid", Subject: full, Severity: finding.High,
 			Title:  "new SUID/SGID file " + full,
 			Detail: fmt.Sprintf("%s just got the setuid or setgid bit (mode %s). Attackers drop SUID shells in writable directories to regain root.", full, st.Mode()),
-			Fix:    &finding.Fix{Commands: []string{"ls -l " + full, "chmod u-s,g-s " + full}},
 		})
 	}
 }

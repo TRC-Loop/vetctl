@@ -191,18 +191,12 @@ func checkOSEOL(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *feeds.
 		r.Pass("os.eol", name+" is "+status)
 		return
 	}
-	latest := latestCycle(cycles)
-	note := "Upgrade to a supported release"
-	if latest != "" {
-		note += " (latest: " + latest + ")"
-	}
 	r.Find(finding.Finding{
 		Check:      "os.eol",
 		Subject:    o.ID + " " + cy.Cycle,
 		Severity:   sev,
 		Title:      fmt.Sprintf("%s %s", name, status),
 		Detail:     fmt.Sprintf("%s (release cycle %s) %s. After end of life the distribution no longer publishes security updates, so new vulnerabilities stay unfixed.", name, cy.Cycle, status),
-		Fix:        &finding.Fix{Note: note + ". Plan the upgrade or migrate to a new server."},
 		References: []string{"https://endoflife.date/" + product},
 		Evidence:   map[string]any{"product": product, "cycle": cy.Cycle, "eol": eolString(cy)},
 	})
@@ -239,18 +233,12 @@ func checkRuntimeEOL(ctx context.Context, env *scan.Env, r *scan.Reporter, fc *f
 		r.Pass("runtime.eol", label+" is "+status)
 		return
 	}
-	latest := latestCycle(cycles)
-	note := fmt.Sprintf("Upgrade %s to a supported release", rt.name)
-	if latest != "" {
-		note += " (latest: " + latest + ")"
-	}
 	r.Find(finding.Finding{
 		Check:      "runtime.eol",
 		Subject:    rt.name + " " + cy.Cycle,
 		Severity:   sev,
 		Title:      fmt.Sprintf("%s %s", label, status),
 		Detail:     fmt.Sprintf("The %s runtime found via `%s` is version %s (cycle %s), which %s. It no longer receives security fixes upstream; distribution packages may still carry backports.", rt.name, strings.Join(rt.cmd, " "), version, cy.Cycle, status),
-		Fix:        &finding.Fix{Note: note + "."},
 		References: []string{"https://endoflife.date/" + product},
 		Evidence:   map[string]any{"product": product, "cycle": cy.Cycle, "version": version, "eol": eolString(cy)},
 	})
@@ -264,13 +252,4 @@ func eolString(cy feeds.Cycle) string {
 		return "true"
 	}
 	return "false"
-}
-
-// latestCycle returns the first (newest) cycle name; endoflife.date lists
-// cycles newest first.
-func latestCycle(cycles []feeds.Cycle) string {
-	if len(cycles) == 0 {
-		return ""
-	}
-	return cycles[0].Cycle
 }

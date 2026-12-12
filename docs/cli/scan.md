@@ -29,7 +29,7 @@ interactive terminal. The findings list and summary go to stdout.
 ```sh
 sudo vetctl scan                      # full scan
 sudo vetctl scan nginx npm            # only nginx and Nginx Proxy Manager
-sudo vetctl scan --deep --fix         # everything, with fix commands
+sudo vetctl scan --deep               # everything, including images and the whole disk
 sudo vetctl scan --json | jq '.summary'
 ```
 
@@ -40,7 +40,6 @@ sudo vetctl scan --json | jq '.summary'
 | `--all-findings` |  | also list passed checks |
 | `--deep` |  | enable all deep scans (--docker-deep --fs-deep) |
 | `--docker-deep` |  | also scan packages inside every Docker image |
-| `--fix` |  | show the fix command or config diff under each finding |
 | `--fs-deep` |  | walk the whole filesystem instead of high-risk directories |
 | `-m`, `--module` |  | only run these modules (vulns, config, apps, surface, logins, secrets, trust, activity, disk, ops) |
 | `--no-notify` |  | do not send notifications |

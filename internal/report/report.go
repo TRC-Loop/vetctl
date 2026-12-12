@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Arne K.
 // SPDX-License-Identifier: EUPL-1.2
 
-// Package report defines the versioned JSON scan report (schema 1).
+// Package report defines the versioned JSON scan report (schema 2).
 package report
 
 import (
@@ -18,7 +18,12 @@ import (
 
 // Schema is the current report schema version. It only changes when a
 // field is removed, renamed or retyped; new fields keep the version.
-const Schema = 1
+// Schema 2 removed the "fix" object from findings.
+const Schema = 2
+
+// oldestSchema is the oldest report schema Load still reads. Schema 1
+// reports load fine: their "fix" objects are ignored.
+const oldestSchema = 1
 
 // IDFormat is the time layout used for report IDs and file names.
 const IDFormat = "2006-01-02T15-04-05"
@@ -214,8 +219,8 @@ func Load(path string) (*Report, error) {
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	if r.Schema != Schema {
-		return nil, fmt.Errorf("%s: unsupported report schema %d (this vetctl reads schema %d)", path, r.Schema, Schema)
+	if r.Schema < oldestSchema || r.Schema > Schema {
+		return nil, fmt.Errorf("%s: unsupported report schema %d (this vetctl reads schema %d to %d)", path, r.Schema, oldestSchema, Schema)
 	}
 	return &r, nil
 }

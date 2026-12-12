@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"path"
 	"slices"
 	"strings"
 
@@ -260,10 +259,6 @@ func checkRepos(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 				Title:    "package signatures not checked for repository " + rp.URI,
 				Detail: fmt.Sprintf("%s disables signature verification for %s (trusted=yes or gpgcheck=0). Anyone who can "+
 					"tamper with the download (a mirror, a proxy, plain HTTP) can install arbitrary packages as root.", rp.File, rp.URI),
-				Fix: &finding.Fix{
-					Note:     "Import the repository's signing key and remove trusted=yes or set gpgcheck=1.",
-					Commands: []string{"grep -rn 'trusted=yes\\|gpgcheck=0' " + path.Dir(rp.File)},
-				},
 				Evidence: map[string]any{"file": rp.File},
 			})
 		}
@@ -283,9 +278,6 @@ func checkRepos(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 			Title:    fmt.Sprintf("%s enabled: %s", kind, rp.URI),
 			Detail: fmt.Sprintf("%s adds %s. Packages from it run as root during installation and are trusted like "+
 				"distribution packages. Keep only sources you still need and trust.", rp.File, rp.URI),
-			Fix: &finding.Fix{
-				Note: "If the source is expected, add its host to trust.trusted_repo_hosts or accept this finding.",
-			},
 			Evidence: map[string]any{"file": rp.File, "suite": rp.Suite},
 		})
 	}
@@ -312,7 +304,6 @@ func checkPacman(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 				Severity: finding.High,
 				Title:    "pacman does not check package signatures (SigLevel = Never)",
 				Detail:   "/etc/pacman.conf sets SigLevel = Never, so tampered packages are installed without complaint.",
-				Fix:      &finding.Fix{Diff: "--- /etc/pacman.conf\n+++ /etc/pacman.conf\n-SigLevel = Never\n+SigLevel = Required DatabaseOptional"},
 			})
 		} else {
 			r.Pass("repos.unsigned", "pacman checks package signatures")
@@ -340,7 +331,6 @@ func checkPacman(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 		Title:    fmt.Sprintf("%d foreign packages (AUR or manually installed)", len(foreign)),
 		Detail: "These packages do not come from the configured repositories. AUR packages are built from " +
 			"user submitted PKGBUILDs and get no security updates through pacman -Syu.",
-		Fix:      &finding.Fix{Commands: []string{"pacman -Qm"}, Note: "Review the list and remove what you no longer need."},
 		Evidence: map[string]any{"packages": foreign},
 	})
 }

@@ -64,12 +64,6 @@ func checkFirewall(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 		r.Pass("firewall.active", fw.Name+" firewall is active")
 		return
 	}
-	cmds := []string{"ufw default deny incoming", "ufw allow OpenSSH", "ufw enable"}
-	note := "Allow SSH before enabling the firewall, or you lock yourself out."
-	if env.Host.OS.Family == "rhel" {
-		cmds = []string{"systemctl enable --now firewalld", "firewall-cmd --list-all"}
-		note = "firewalld allows SSH in the default zone; check other services you need."
-	}
 	r.Find(finding.Finding{
 		Check:    "firewall.active",
 		Subject:  "host",
@@ -77,7 +71,6 @@ func checkFirewall(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 		Title:    "No active host firewall",
 		Detail: "No ufw, firewalld, nftables or iptables rules that drop inbound traffic were found. " +
 			"Every service that listens on a public address is reachable from the internet.",
-		Fix: &finding.Fix{Commands: cmds, Note: note},
 		References: []string{
 			"https://wiki.ubuntu.com/UncomplicatedFirewall",
 			"https://firewalld.org/documentation/",

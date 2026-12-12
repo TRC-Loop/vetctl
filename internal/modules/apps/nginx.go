@@ -258,13 +258,8 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 	if len(leaking) > 0 {
 		rs.find(finding.Finding{
 			Check: "nginx.server_tokens", Subject: subj("server_tokens"), Severity: finding.Medium,
-			Title:  who + ": server_tokens on (version disclosed)",
-			Detail: "nginx sends its version in the Server header and on error pages, which helps attackers pick exploits. Affected: " + truncList(leaking, 8),
-			Fix: &finding.Fix{
-				Note:     "In the http block of " + cfg.Main + ":",
-				Diff:     "  http {\n+     server_tokens off;",
-				Commands: []string{"nginx -t && systemctl reload nginx"},
-			},
+			Title:      who + ": server_tokens on (version disclosed)",
+			Detail:     "nginx sends its version in the Server header and on error pages, which helps attackers pick exploits. Affected: " + truncList(leaking, 8),
 			References: []string{nginxDocs + "http/ngx_http_core_module.html#server_tokens"},
 		})
 	} else {
@@ -313,13 +308,11 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 			}
 		}
 	}
-	tlsDiff := "  server {\n      listen 443 ssl;\n+     ssl_protocols TLSv1.2 TLSv1.3;"
 	if len(weakProto) > 0 {
 		rs.find(finding.Finding{
 			Check: "nginx.ssl_protocols", Subject: subj("ssl_protocols"), Severity: finding.High,
 			Title:      who + ": legacy TLS protocols enabled",
 			Detail:     "TLS 1.0, TLS 1.1 and SSL are deprecated (RFC 8996) and have known weaknesses. Affected: " + truncList(weakProto, 6),
-			Fix:        &finding.Fix{Diff: "- ssl_protocols TLSv1 TLSv1.1 TLSv1.2;\n+ ssl_protocols TLSv1.2 TLSv1.3;", Commands: []string{"nginx -t && systemctl reload nginx"}},
 			References: []string{"https://ssl-config.mozilla.org/#server=nginx", "https://www.rfc-editor.org/rfc/rfc8996"},
 		})
 	} else if len(unsetProto) > 0 {
@@ -328,7 +321,6 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 			Title: who + ": ssl_protocols not set",
 			Detail: "nginx before 1.23.4 enables TLS 1.0 and 1.1 by default (version here: " + orUnknown(in.Version) +
 				"). Set ssl_protocols explicitly. Affected: " + truncList(unsetProto, 6),
-			Fix:        &finding.Fix{Diff: tlsDiff, Commands: []string{"nginx -t && systemctl reload nginx"}},
 			References: []string{"https://ssl-config.mozilla.org/#server=nginx"},
 		})
 	} else if hasTLS(servers) {
@@ -337,11 +329,8 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 	if len(weakCipher) > 0 {
 		rs.find(finding.Finding{
 			Check: "nginx.ssl_ciphers", Subject: subj("ssl_ciphers"), Severity: finding.High,
-			Title:  who + ": weak TLS ciphers enabled",
-			Detail: "The cipher list allows broken algorithms (RC4, DES, 3DES, MD5, NULL or EXPORT). Affected: " + truncList(weakCipher, 6),
-			Fix: &finding.Fix{Note: "Use the Mozilla intermediate configuration:",
-				Diff:     "+ ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;\n+ ssl_prefer_server_ciphers off;",
-				Commands: []string{"nginx -t && systemctl reload nginx"}},
+			Title:      who + ": weak TLS ciphers enabled",
+			Detail:     "The cipher list allows broken algorithms (RC4, DES, 3DES, MD5, NULL or EXPORT). Affected: " + truncList(weakCipher, 6),
 			References: []string{"https://ssl-config.mozilla.org/#server=nginx"},
 		})
 	} else if hasTLS(servers) {
@@ -350,11 +339,8 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 	if len(noHSTS) > 0 {
 		rs.find(finding.Finding{
 			Check: "nginx.hsts", Subject: subj("hsts"), Severity: finding.Medium,
-			Title:  fmt.Sprintf("%s: %d TLS %s without HSTS", who, len(noHSTS), plural(len(noHSTS), "server", "servers")),
-			Detail: "Without Strict-Transport-Security, browsers can be downgraded to plain HTTP on first contact. Affected: " + truncList(noHSTS, 8),
-			Fix: &finding.Fix{Diff: "  server {\n      listen 443 ssl;\n+     add_header Strict-Transport-Security \"max-age=63072000\" always;",
-				Note:     "add_header in a location replaces all headers inherited from the server block; repeat it there if a location sets its own headers.",
-				Commands: []string{"nginx -t && systemctl reload nginx"}},
+			Title:      fmt.Sprintf("%s: %d TLS %s without HSTS", who, len(noHSTS), plural(len(noHSTS), "server", "servers")),
+			Detail:     "Without Strict-Transport-Security, browsers can be downgraded to plain HTTP on first contact. Affected: " + truncList(noHSTS, 8),
 			References: []string{nginxDocs + "http/ngx_http_headers_module.html#add_header"},
 		})
 	} else if hasTLS(servers) {
@@ -370,17 +356,10 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 		for _, l := range labels {
 			parts = append(parts, l+": "+strings.Join(missingHeaders[l], ", "))
 		}
-		var diff strings.Builder
-		for _, h := range o.RequireHeaders {
-			if !strings.EqualFold(h, "Strict-Transport-Security") {
-				fmt.Fprintf(&diff, "+     add_header %s %q always;\n", h, defaultHeaderValue(h))
-			}
-		}
 		rs.find(finding.Finding{
 			Check: "nginx.security_headers", Subject: subj("security_headers"), Severity: finding.Low,
 			Title:  who + ": security headers missing on TLS servers",
 			Detail: "Required by apps.nginx.require_headers. Missing: " + truncList(parts, 6),
-			Fix:    &finding.Fix{Diff: strings.TrimRight(diff.String(), "\n"), Commands: []string{"nginx -t && systemctl reload nginx"}},
 		})
 	}
 
@@ -403,7 +382,6 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 			Check: "nginx.autoindex", Subject: subj("autoindex"), Severity: finding.Medium,
 			Title:  who + ": directory listing enabled (autoindex on)",
 			Detail: "Directory listings expose file names such as backups and config files. At: " + truncList(autoindex, 6),
-			Fix:    &finding.Fix{Diff: "- autoindex on;\n+ autoindex off;", Commands: []string{"nginx -t && systemctl reload nginx"}},
 		})
 	} else {
 		rs.pass("nginx.autoindex", who+": no directory listings")
@@ -413,7 +391,6 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 			Check: "nginx.stub_status", Subject: subj("stub_status"), Severity: finding.Medium,
 			Title:  who + ": stub_status reachable without access control",
 			Detail: "The status page reveals connection counts and is often used for reconnaissance. At: " + truncList(status, 6),
-			Fix:    &finding.Fix{Diff: "  location = /nginx_status {\n      stub_status;\n+     allow 127.0.0.1;\n+     deny all;\n  }"},
 		})
 	}
 
@@ -449,7 +426,6 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 			Check: "nginx.default_server", Subject: subj("default_server"), Severity: finding.Low,
 			Title:  who + ": no catch-all default server on port " + strings.Join(noDefault, ", "),
 			Detail: "Requests with an unknown Host header (scanners, IP address access) are answered by the first server block, which exposes that site to anyone.",
-			Fix:    &finding.Fix{Diff: "+ server {\n+     listen 80 default_server;\n+     listen 443 ssl default_server;\n+     ssl_reject_handshake on;\n+     return 444;\n+ }"},
 		})
 	}
 
@@ -481,10 +457,8 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 		}
 		rs.find(finding.Finding{
 			Check: "nginx.certificate", Subject: subj("cert:" + p), Severity: sev,
-			Title:  fmt.Sprintf("%s: certificate %s %s", who, path.Base(path.Dir(p))+"/"+path.Base(p), msg),
-			Detail: fmt.Sprintf("Certificate %s for %s %s.", p, strings.Join(cert.DNSNames, ", "), msg),
-			Fix: &finding.Fix{Note: "Renew the certificate and reload nginx. For Let's Encrypt:",
-				Commands: []string{"certbot renew", "nginx -t && systemctl reload nginx"}},
+			Title:    fmt.Sprintf("%s: certificate %s %s", who, path.Base(path.Dir(p))+"/"+path.Base(p), msg),
+			Detail:   fmt.Sprintf("Certificate %s for %s %s.", p, strings.Join(cert.DNSNames, ", "), msg),
 			Evidence: map[string]any{"not_after": cert.NotAfter.Format(time.RFC3339), "issuer": cert.Issuer.CommonName},
 		})
 	}
@@ -503,7 +477,6 @@ func analyzeNginx(in nginxInstance, o nginxOpts) results {
 			Check: "nginx.plain_upstream", Subject: subj("plain_upstream"), Severity: finding.Low,
 			Title:  who + ": proxies to remote hosts over plain HTTP",
 			Detail: "Traffic between nginx and these upstreams is unencrypted: " + truncList(remote, 6),
-			Fix:    &finding.Fix{Diff: "- proxy_pass http://backend.example.com;\n+ proxy_pass https://backend.example.com;\n+ proxy_ssl_verify on;"},
 		})
 	}
 	return rs
@@ -518,22 +491,6 @@ func orUnknown(v string) string {
 
 func hasTLS(servers []nginxServer) bool {
 	return slices.ContainsFunc(servers, func(s nginxServer) bool { return s.TLS })
-}
-
-func defaultHeaderValue(h string) string {
-	switch strings.ToLower(h) {
-	case "x-content-type-options":
-		return "nosniff"
-	case "x-frame-options":
-		return "SAMEORIGIN"
-	case "referrer-policy":
-		return "strict-origin-when-cross-origin"
-	case "content-security-policy":
-		return "default-src 'self'"
-	case "permissions-policy":
-		return "geolocation=(), camera=(), microphone=()"
-	}
-	return "..."
 }
 
 // accessRestricted reports whether a location (or its server) limits access
@@ -599,7 +556,6 @@ func eolFinding(product, who, version, subject, check string, cycles []feeds.Cyc
 			Check: check, Subject: subject, Severity: finding.Medium,
 			Title:      fmt.Sprintf("%s: version %s is end of life%s", who, version, when),
 			Detail:     fmt.Sprintf("The %s %s branch no longer receives security fixes. Latest release: %s.", product, cycle, orUnknown(c.Latest)),
-			Fix:        &finding.Fix{Note: "Upgrade to a supported branch from your distribution or the vendor repository."},
 			References: []string{"https://endoflife.date/" + product},
 		}, true
 	}

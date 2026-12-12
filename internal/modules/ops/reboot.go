@@ -34,7 +34,6 @@ func checkReboot(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 			Check: "reboot.required", Subject: "reboot-required", Severity: finding.Medium,
 			Title:  "Reboot required to finish updates",
 			Detail: detail,
-			Fix:    &finding.Fix{Commands: []string{"systemctl reboot"}, Note: "Reboot in a maintenance window."},
 		})
 		found = true
 		break
@@ -49,7 +48,6 @@ func checkReboot(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 					Check: "reboot.required", Subject: "needs-restarting", Severity: finding.Medium,
 					Title:  "Reboot required to finish updates",
 					Detail: strings.TrimSpace(string(res.Stdout)),
-					Fix:    &finding.Fix{Commands: []string{"needs-restarting -r", "systemctl reboot"}},
 				})
 				found = true
 			}
@@ -93,7 +91,6 @@ func checkKernel(env *scan.Env, r *scan.Reporter) bool {
 			Title:    fmt.Sprintf("Running kernel %s, newer %s installed", running, newest),
 			Detail:   "Kernel security fixes only apply after a reboot into the new kernel.",
 			Evidence: map[string]any{"running": running, "newest": newest},
-			Fix:      &finding.Fix{Commands: []string{"systemctl reboot"}, Note: "Reboot in a maintenance window."},
 		})
 		return true
 	}
@@ -102,7 +99,6 @@ func checkKernel(env *scan.Env, r *scan.Reporter) bool {
 			Check: "reboot.kernel", Subject: running + " removed", Severity: finding.Medium,
 			Title:  fmt.Sprintf("Modules of the running kernel %s were removed", running),
 			Detail: "The running kernel was upgraded or removed; new kernel modules cannot be loaded until a reboot.",
-			Fix:    &finding.Fix{Commands: []string{"systemctl reboot"}},
 		})
 		return true
 	}

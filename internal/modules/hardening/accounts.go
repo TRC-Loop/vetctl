@@ -109,10 +109,6 @@ func checkSudoers(_ context.Context, env *scan.Env, r *scan.Reporter) {
 			Title:    fmt.Sprintf("sudo: %s may run %s as root without a password", who, what),
 			Detail: fmt.Sprintf("%s line %d: %s\n\nAnyone who gets a shell as this user (for example through a leaked SSH key "+
 				"or a compromised service) becomes root instantly.", s.File, s.Line, s.Text),
-			Fix: &finding.Fix{
-				Commands: []string{"visudo -f " + s.File},
-				Note:     "Remove NOPASSWD, or limit it to the exact commands automation needs (full paths, no wildcards).",
-			},
 			Evidence: map[string]any{"file": s.File, "line": s.Line},
 		})
 	}
@@ -172,10 +168,6 @@ func checkShadow(_ context.Context, env *scan.Env, r *scan.Reporter) {
 			Severity: finding.Critical,
 			Title:    fmt.Sprintf("account %s has an empty password", name),
 			Detail:   "The account can log in locally (and over SSH if PermitEmptyPasswords is on) without any password.",
-			Fix: &finding.Fix{
-				Commands: []string{"passwd -l " + name},
-				Note:     "Lock the account, or set a password with passwd " + name + ".",
-			},
 		})
 	}
 }
@@ -205,10 +197,6 @@ func checkUID0(_ context.Context, env *scan.Env, r *scan.Reporter) {
 			Severity: finding.Critical,
 			Title:    fmt.Sprintf("account %s has UID 0 (root)", name),
 			Detail:   "A second account with UID 0 is a full root account under another name, a classic backdoor.",
-			Fix: &finding.Fix{
-				Commands: []string{"grep ':0:' /etc/passwd", "userdel " + name},
-				Note:     "Find out who created it and why before deleting it.",
-			},
 		})
 	}
 }
@@ -286,10 +274,6 @@ func checkUnusedAccounts(_ context.Context, env *scan.Env, r *scan.Reporter) {
 			Severity: finding.Low,
 			Title:    fmt.Sprintf("account %s unused for over %d days (%s)", a.Name, days, when),
 			Detail:   "Accounts nobody uses still accept logins. Forgotten passwords and keys are a common way in.",
-			Fix: &finding.Fix{
-				Commands: []string{"usermod --lock --expiredate 1 " + a.Name},
-				Note:     "Lock the account if it is no longer needed, or add it to hardening.ignore_users.",
-			},
 			Evidence: map[string]any{"last_login": when},
 		})
 	}

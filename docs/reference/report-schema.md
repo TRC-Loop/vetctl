@@ -9,15 +9,23 @@ Every scan writes one JSON report to `/var/lib/vetctl/scans/<id>.json`
 (`vetctl report --json` prints it, `vetctl scan --json` prints the new one).
 The last 365 full scans are kept (`general.keep_scans`).
 
-The `schema` field is the format version, currently **1**. New fields may be
+The `schema` field is the format version, currently **2**. New fields may be
 added at any time without changing it. Removing, renaming or retyping a field
 means a new schema version.
+
+| Schema | vetctl | Change |
+|--------|--------|--------|
+| 2 | 0.2.0 | findings no longer have a `fix` object |
+| 1 | 0.1.0 | first version |
+
+vetctl still reads schema 1 reports, so history, `status` and `diff` keep
+working across the upgrade.
 
 ## Top level
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `schema` | int | always `1` for this format |
+| `schema` | int | `2` for this format |
 | `id` | string | scan ID, the start time as `2006-01-02T15-04-05` |
 | `vetctl_version` | string | version that wrote the report |
 | `host` | object | [host](#host) |
@@ -55,7 +63,6 @@ means a new schema version.
 | `severity` | string | `low`, `medium`, `high`, `critical` |
 | `title` | string | one line |
 | `detail` | string | explanation |
-| `fix` | object | `commands` (array), `diff` (unified diff), `note` |
 | `references` | array | URLs |
 | `tags` | array | e.g. `kev`, `epss`, `listening` |
 | `evidence` | object | check specific data |
@@ -65,9 +72,9 @@ means a new schema version.
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "id": "2026-12-11T17-44-04",
-  "vetctl_version": "0.1.0",
+  "vetctl_version": "0.2.0",
   "partial": false,
   "summary": { "critical": 1, "high": 2, "medium": 1, "low": 1, "passed": 79, "accepted": 0 },
   "changes": { "previous": "2026-12-10T17-44-01", "new": ["b41c09", "a1b2c3"], "resolved": ["3c4d5e"] },
@@ -78,7 +85,7 @@ means a new schema version.
       "check": "sshd.password_authentication",
       "severity": "high",
       "title": "sshd: PasswordAuthentication yes",
-      "fix": { "commands": ["sudo systemctl reload ssh"], "diff": "-PasswordAuthentication yes\n+PasswordAuthentication no\n" }
+      "detail": "Password logins can be brute forced. Use keys instead."
     }
   ]
 }

@@ -76,10 +76,6 @@ func checkUnmanaged(ctx context.Context, env *scan.Env, r *scan.Reporter) {
 				Title:    "binary not installed by the package manager: " + p,
 				Detail: p + " is an executable in a system directory that no installed package owns. It gets " +
 					"no security updates and may have been placed there by an installer script, or by an attacker.",
-				Fix: &finding.Fix{
-					Commands: []string{"ls -l " + p, "sha256sum " + p},
-					Note:     "Find out where it came from. Move manually installed tools to /usr/local/bin.",
-				},
 			})
 		}
 	default:

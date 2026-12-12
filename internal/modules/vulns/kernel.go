@@ -137,7 +137,6 @@ func rebootFinding(running, pending string, fixed []feeds.Vuln, p *prioritizer, 
 		Severity: sev,
 		Title:    title,
 		Detail:   d,
-		Fix:      &finding.Fix{Commands: []string{"systemctl reboot"}, Note: "Reboot at a convenient time to start the installed kernel."},
 		Tags:     []string{"kernel", "reboot"},
 		Evidence: map[string]any{"running": running, "installed": pending, "vulns": len(fixed), "kev": a.kev},
 	}

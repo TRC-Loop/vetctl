@@ -109,21 +109,6 @@ func (a *analysis) acceptedEvents() []event {
 	return out
 }
 
-// blocker returns the fix for an IP, using whatever blocking tool exists.
-func (a *analysis) blocker(ip string) *finding.Fix {
-	fix := &finding.Fix{}
-	if _, ok := a.env.Run.LookPath("cscli"); ok {
-		fix.Commands = append(fix.Commands, fmt.Sprintf("cscli decisions add --ip %s --duration 24h --reason \"vetctl: ssh brute force\"", ip))
-		fix.Note = "CrowdSec is installed: block the address with a decision."
-	} else if _, ok := a.env.Run.LookPath("fail2ban-client"); ok {
-		fix.Commands = append(fix.Commands, "fail2ban-client set sshd banip "+ip)
-		fix.Note = "fail2ban is installed: ban the address in the sshd jail."
-	} else {
-		fix.Note = "No CrowdSec or fail2ban found. Install one of them to block brute force automatically, and disable SSH password authentication (PasswordAuthentication no)."
-	}
-	return fix
-}
-
 type burst struct {
 	ip       string
 	total    int
@@ -218,7 +203,6 @@ func (a *analysis) bursts() {
 				Severity: finding.Medium,
 				Title:    fmt.Sprintf("%d more IPs with failed-login bursts (%d attempts)", len(rest), total),
 				Detail:   "Only the " + fmt.Sprint(maxBurstFindings) + " busiest sources are listed individually. This much brute force usually means SSH is reachable from the internet with password authentication.",
-				Fix:      a.blocker("<ip>"),
 				Evidence: map[string]any{"ips": len(rest), "attempts": total},
 			})
 			return
@@ -242,10 +226,6 @@ func (a *analysis) bursts() {
 				Detail: fmt.Sprintf("%s had %d failed logins (users tried: %s) and then logged in successfully as %s at %s using %s. "+
 					"This can mean a guessed password. Verify the login was legitimate; if not, treat the host as compromised.",
 					b.ip, b.total, users, b.success.User, b.success.Time.Format("2006-01-02 15:04:05"), b.success.Method),
-				Fix: &finding.Fix{
-					Note:     "Check what the session did, rotate the account's credentials and block the address.",
-					Commands: append([]string{"last -i | grep " + b.ip, "journalctl _COMM=sshd --since \"" + b.first.Format("2006-01-02 15:04") + "\" | grep " + b.ip}, a.blocker(b.ip).Commands...),
-				},
 				Tags:     []string{"brute-force"},
 				Evidence: ev,
 			})
@@ -258,7 +238,6 @@ func (a *analysis) bursts() {
 			Title:    fmt.Sprintf("%d failed logins from %s (%d within %s)", b.total, b.ip, b.inWindow, window),
 			Detail: fmt.Sprintf("Between %s and %s, %s failed to log in %d times. Users tried: %s.",
 				b.first.Format("2006-01-02 15:04"), b.last.Format("15:04"), b.ip, b.total, users),
-			Fix:      a.blocker(b.ip),
 			Tags:     []string{"brute-force"},
 			Evidence: ev,
 		})
@@ -282,11 +261,6 @@ func (a *analysis) rootLogins() {
 			Title:    fmt.Sprintf("root logged in over SSH from %s", e.IP),
 			Detail: fmt.Sprintf("root logged in from %s at %s using %s. Direct root logins leave no record of which person acted; "+
 				"log in as a normal user and use sudo instead.", e.IP, e.Time.Format("2006-01-02 15:04:05"), e.Method),
-			Fix: &finding.Fix{
-				Note:     "Disable root login over SSH, after making sure another user can sudo.",
-				Diff:     "---/etc/ssh/sshd_config\n+++ /etc/ssh/sshd_config\n-PermitRootLogin yes\n+PermitRootLogin no",
-				Commands: []string{"sshd -t && systemctl reload ssh || systemctl reload sshd"},
-			},
 			Evidence: map[string]any{"ip": e.IP, "time": e.Time.Format(time.RFC3339), "method": e.Method},
 		})
 	}
@@ -322,7 +296,6 @@ func (a *analysis) newIPs() {
 			Title:    fmt.Sprintf("login as %s from new IP %s", e.User, e.IP),
 			Detail: fmt.Sprintf("%s logged in from %s at %s (%s). This address was not seen in earlier scans.",
 				e.User, e.IP, e.Time.Format("2006-01-02 15:04:05"), e.Method),
-			Fix:      &finding.Fix{Note: "If this was you, accept the finding. Otherwise check the session and the account's keys.", Commands: []string{"last -i | grep " + e.IP}},
 			Evidence: map[string]any{"user": e.User, "ip": e.IP, "time": e.Time.Format(time.RFC3339)},
 		})
 	}
@@ -398,7 +371,6 @@ func (a *analysis) countries() {
 			Severity: finding.High,
 			Title:    fmt.Sprintf("login as %s from %s (%s)", e.User, cc, e.IP),
 			Detail:   fmt.Sprintf("%s logged in from %s at %s. The country %s %s.", e.User, e.IP, e.Time.Format("2006-01-02 15:04:05"), cc, why),
-			Fix:      &finding.Fix{Note: "If the login was expected, add the country to logins.allowed_countries or accept the finding."},
 			Evidence: map[string]any{"country": cc, "ip": e.IP, "user": e.User},
 		}
 		if attr := geoip.Attribution(g.Provider); attr != "" {
@@ -445,7 +417,6 @@ func (a *analysis) oddHours() {
 			Severity: finding.Medium,
 			Title:    fmt.Sprintf("login as %s from %s at %s", e.User, e.IP, t.Format("15:04")),
 			Detail:   fmt.Sprintf("%s logged in from %s at %s, inside logins.odd_hours (%s).", e.User, e.IP, t.Format("2006-01-02 15:04:05"), a.cfg.OddHours),
-			Fix:      &finding.Fix{Note: "If night logins are normal here, change or clear logins.odd_hours."},
 			Evidence: map[string]any{"user": e.User, "ip": e.IP, "time": t.Format(time.RFC3339)},
 		})
 	}
@@ -496,7 +467,6 @@ func (a *analysis) privFailures() {
 			Title:    fmt.Sprintf("%d failed %s attempts by %s", counts[k], tool, k.user),
 			Detail: fmt.Sprintf("%s failed to authenticate with %s %d times (last at %s). Usually a mistyped password; "+
 				"repeated failures can mean someone is guessing.", k.user, tool, counts[k], lastAt[k].Format("2006-01-02 15:04")),
-			Fix:      &finding.Fix{Commands: []string{fmt.Sprintf("journalctl _COMM=%s --since -1d", tool)}},
 			Evidence: map[string]any{"user": k.user, "attempts": counts[k]},
 		})
 	}

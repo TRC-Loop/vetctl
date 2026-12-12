@@ -170,9 +170,6 @@ func TestOSFinding(t *testing.T) {
 	if f.Title != want {
 		t.Errorf("title = %q, want %q", f.Title, want)
 	}
-	if f.Fix == nil || len(f.Fix.Commands) != 2 || f.Fix.Commands[1] != "apt-get install --only-upgrade libssl3 openssl" {
-		t.Errorf("fix = %+v", f.Fix)
-	}
 	if f.References[0] != "https://security-tracker.debian.org/tracker/CVE-2024-1001" {
 		t.Errorf("refs = %v", f.References)
 	}

@@ -34,7 +34,7 @@ Report saved to /var/lib/vetctl/scans/2026-12-11T17-44-04.json
 
 ## Look at a finding
 
-Every finding has a short ID. Show the details and the fix:
+Every finding has a short ID. Show its details:
 
 ```sh
 vetctl show a1b2c3
@@ -48,15 +48,9 @@ HIGH sshd: PasswordAuthentication yes
 
   Password logins can be brute forced. Use keys instead.
 
-Fix
-  --- /etc/ssh/sshd_config
-  +++ /etc/ssh/sshd_config
-  -PasswordAuthentication yes
-  +PasswordAuthentication no
-  $ sudo systemctl reload ssh
+References
+  https://man.openbsd.org/sshd_config#PasswordAuthentication
 ```
-
-Add `--fix` to `vetctl scan` to print fixes inline under every finding.
 
 ## Accept a risk
 
@@ -67,7 +61,7 @@ reports, but no longer counts for the summary, exit code or notifications:
 vetctl accept 9f8e7d --reason "redis is firewalled, only reachable via wg0" --expires 90d
 ```
 
-See [Findings, fixes and accepted risks](../guide/findings.md).
+See [Findings and accepted risks](../guide/findings.md).
 
 ## Scan only what you care about
 
